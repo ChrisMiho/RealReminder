@@ -9,7 +9,7 @@ jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Syntax and TOC check
         run: |
@@ -27,7 +27,7 @@ jobs:
     runs-on: ubuntu-latest
     needs: check
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           fetch-depth: 0
 
@@ -40,4 +40,5 @@ jobs:
         with:
           name: RealReminder-build
           path: .release/*.zip
+          include-hidden-files: true
           if-no-files-found: error

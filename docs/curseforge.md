@@ -50,6 +50,7 @@ RealReminder is a small addon for WoW Forever that does one job: the moment a bo
 - **A sound cue** for when you're already running to the next pull
 - **A chat reminder** with a clickable Reals link
 - **A running total** in chat every time you gain Reals
+- **No false alarms** when farming: a boss you have already looted today stays quiet until the daily reset
 - **A minimap icon** that shows your Reals on hover
 
 Shift-click the Reals link, in chat or on the alert itself, to link it to your party. They don't need the addon to see it.

@@ -2,6 +2,7 @@
 
 ## v0.4.0
 
+- No more false alarms when farming: once you have looted a Real from a boss, that boss stays quiet until the daily reset. Tracked per character; hover the minimap icon or type `/rr today` to see the list, `/rr reset` to clear it.
 - Redesigned settings menu with three themes: Horde, Alliance and Midnight. It starts on your character's faction; the theme also tints the on-screen alert.
 - Simple on/off switches for the on-screen alert, sound, both chat messages and the minimap icon.
 - Moving the alert no longer needs an unlock button: open the menu, press Test alert, and drag it. Reset position puts it back.

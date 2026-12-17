@@ -14,6 +14,8 @@ When a boss dies you get:
 
 And every time you gain Reals, a chat line with your running total.
 
+Once you have looted a Real from a boss, that boss stays quiet until the daily reset, so farming the same boss does not spam you. `/rr today` lists the bosses looted today and `/rr reset` clears the list.
+
 Click the Reals link (in chat or on the bouncing alert) for the tooltip, or shift-click it to link Reals to other players.
 
 ![The on-screen alert in each theme](media/alerts.png)

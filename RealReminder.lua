@@ -18,6 +18,7 @@ ns.defaults = {
     sound = true,      -- raid warning sound with the alert
     chat = true,       -- chat line on boss kill
     pickup = true,     -- chat line when Reals are gained
+    skipLooted = true, -- stay quiet for bosses already looted today
     duration = 6,      -- seconds the alert stays up
     fontSize = 32,
     pos = { x = 0, y = 220 }, -- offset from screen centre
@@ -260,18 +261,77 @@ function ns.ResetPosition()
     ns.ApplySettings()
 end
 
+-- Looted-today tracking ----------------------------------------------------------
+-- A boss only gives its Real once per daily reset, so once a Real has been looted
+-- from a boss we stay quiet for that boss until the reset. Stored per character.
+-- A gain of Reals is credited to the most recent boss kill, if it was recent enough.
+
+local CREDIT_WINDOW = 30 * 60 -- seconds after a kill in which a Real gain counts as that boss's
+
+local charDB                  -- RealReminderCharDB once loaded
+local pendingBoss, pendingAt  -- last boss killed whose Real has not been seen yet
+
+local function SecondsUntilReset()
+    local sources = {
+        C_DateAndTime and C_DateAndTime.GetSecondsUntilDailyReset,
+        GetQuestResetTime,
+    }
+    for index = 1, 2 do
+        local source = sources[index]
+        if source then
+            local ok, seconds = pcall(source)
+            -- Both can report nonsense right at login; only trust a value inside one day
+            if ok and type(seconds) == "number" and seconds > 0 and seconds <= 86400 then
+                return seconds
+            end
+        end
+    end
+    -- No usable reset time from the client: fall back to local midnight
+    local now = date("*t")
+    return 86400 - (now.hour * 3600 + now.min * 60 + now.sec)
+end
+
+-- Today's looted bosses as { [bossName] = true }, emptied once the reset has passed
+local function LootedToday()
+    if not charDB then return {} end
+    local now = time()
+    if type(charDB.looted) ~= "table" or type(charDB.resetAt) ~= "number" or now >= charDB.resetAt then
+        charDB.looted = {}
+        charDB.resetAt = now + SecondsUntilReset()
+    end
+    return charDB.looted
+end
+
+function ns.LootedTodayList()
+    local names = {}
+    for name in pairs(LootedToday()) do names[#names + 1] = name end
+    table.sort(names)
+    return names
+end
+
+function ns.ClearLootedToday()
+    if charDB then charDB.looted = {} end
+    pendingBoss, pendingAt = nil, nil
+end
+
 -- Boss kill detection ----------------------------------------------------------
 
 local lastReminder = 0
 
-local function Remind(bossName)
+local function Remind(bossName, isTest)
     -- ENCOUNTER_END and BOSS_KILL can both fire for the same kill
     local now = GetTime()
     if now - lastReminder < 5 then return end
     lastReminder = now
 
+    local named = bossName and bossName ~= ""
+    if not isTest and named then
+        if ns.db.skipLooted and LootedToday()[bossName] then return end
+        pendingBoss, pendingAt = bossName, now
+    end
+
     if ns.db.chat then
-        local who = (bossName and bossName ~= "") and bossName or "Boss"
+        local who = named and bossName or "Boss"
         Say("|cff00ff00" .. who .. " is dead - loot your|r " .. RealLink() .. "|cff00ff00!|r")
     end
     ShowAlert()
@@ -279,7 +339,7 @@ end
 
 function ns.Test()
     lastReminder = 0
-    Remind("Test Boss")
+    Remind("Test Boss", true)
 end
 
 -- Reals pickup tracking --------------------------------------------------------
@@ -289,9 +349,16 @@ local lastCount -- nil until we have a baseline, so logging in never counts as a
 local function CheckCount()
     local count = RealCount()
     if not count then return end
-    if lastCount and count > lastCount and ns.db.pickup then
-        local gained = count - lastCount
-        Say("|cff00ff00+" .. gained .. "|r " .. RealLink() .. " - you now have |cffffd100" .. count .. "|r.")
+    if lastCount and count > lastCount then
+        if pendingBoss and GetTime() - pendingAt <= CREDIT_WINDOW then
+            LootedToday()[pendingBoss] = true
+        end
+        pendingBoss, pendingAt = nil, nil
+
+        if ns.db.pickup then
+            local gained = count - lastCount
+            Say("|cff00ff00+" .. gained .. "|r " .. RealLink() .. " - you now have |cffffd100" .. count .. "|r.")
+        end
     end
     lastCount = count
 end
@@ -315,6 +382,8 @@ frame:SetScript("OnEvent", function(_, event, ...)
         RealReminderDB.clickable = nil -- setting removed in v0.4.0
         ApplyDefaults(RealReminderDB, ns.defaults)
         ns.db = RealReminderDB
+        if type(RealReminderCharDB) ~= "table" then RealReminderCharDB = {} end
+        charDB = RealReminderCharDB
         ns.ApplySettings()
     elseif event == "PLAYER_LOGIN" then
         if ns.InitMinimap then ns.InitMinimap() end
@@ -352,8 +421,20 @@ SlashCmdList["REALREMINDER"] = function(msg)
         ns.Test()
     elseif msg == "" or msg == "config" or msg == "options" then
         if ns.ToggleOptions then ns.ToggleOptions() end
+    elseif msg == "today" then
+        local names = ns.LootedTodayList()
+        if #names == 0 then
+            Say("No Reals looted from bosses yet today.")
+        else
+            Say("Looted today: " .. table.concat(names, ", "))
+        end
+    elseif msg == "reset" then
+        ns.ClearLootedToday()
+        Say("Today's looted list cleared. Every boss will remind you again.")
     else
         Say("/rr, /real or /reals - open settings")
         Say("/rr test - fire a test reminder")
+        Say("/rr today - list the bosses you have looted a Real from today")
+        Say("/rr reset - clear that list")
     end
 end

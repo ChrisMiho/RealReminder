@@ -26,6 +26,7 @@ WoW addon for the **Forever** client (Interface 16001). Reminds the player to lo
 
 - Forever's API is not documented anywhere reliable. Before using an API or frame template, grep the installed addons in the AddOns folder for a working example, and guard anything unverified (`pcall`, or `if X then`).
 - Registering an unknown event throws, which is why events are registered through `pcall`.
+- Looted-today tracking assumes each boss gives its Real once per daily reset, per character, and credits a Real gain to the most recent boss kill. This came from the user's play experience, not from documentation.
 - Reals are a **currency** (ID 3469), not an item. Item 226404 is a leftover fallback and does not produce a link.
 - `Libs/` is gitignored. The release packager downloads it from `.pkgmeta`; `install.ps1` borrows copies from other installed addons. The minimap code must keep working when the libs are absent.
 - `## Version: @project-version@` in the TOC is filled in by the packager. Never hand-edit a version number; the git tag is the version.

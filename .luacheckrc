@@ -3,6 +3,7 @@ max_line_length = false
 exclude_files = { "Libs/", ".release/" }
 
 globals = {
+    "RealReminderCharDB",
     "RealReminderDB",
     "RealReminder_OnAddonCompartmentClick",
     "SLASH_REALREMINDER1",
@@ -15,12 +16,14 @@ globals = {
 read_globals = {
     "C_AddOns",
     "C_CurrencyInfo",
+    "C_DateAndTime",
     "ChatEdit_InsertLink",
     "ChatFrame_OpenChat",
     "CreateFrame",
     "DEFAULT_CHAT_FRAME",
     "GetAddOnMetadata",
     "GetItemInfo",
+    "GetQuestResetTime",
     "GetTime",
     "HideUIPanel",
     "ITEM_QUALITY_COLORS",
@@ -34,6 +37,8 @@ read_globals = {
     "SettingsPanel",
     "UIParent",
     "UnitFactionGroup",
+    "date",
+    "time",
     "UISpecialFrames",
     "tinsert",
 }

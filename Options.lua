@@ -31,6 +31,14 @@ function ns.InitMinimap()
             if count then
                 tooltip:AddLine("Reals: |cffffffff" .. count .. "|r")
             end
+            local looted = ns.LootedTodayList()
+            if #looted > 0 then
+                tooltip:AddLine(" ")
+                tooltip:AddLine("Looted today:")
+                for _, name in ipairs(looted) do
+                    tooltip:AddLine("|cffffffff" .. name .. "|r")
+                end
+            end
             tooltip:AddLine(" ")
             tooltip:AddLine("|cffffffffLeft-click|r to open settings")
             tooltip:AddLine("|cffffffffRight-click|r to test the reminder")
@@ -345,7 +353,7 @@ local function BuildOptions()
     local db = ns.db
 
     local frame = CreateFrame("Frame", "RealReminderOptions", UIParent)
-    frame:SetSize(WIDTH, 438)
+    frame:SetSize(WIDTH, 464)
     frame:SetPoint("CENTER")
     frame:SetFrameStrata("DIALOG")
     frame:EnableMouse(true)
@@ -418,7 +426,8 @@ local function BuildOptions()
     MakeToggle(frame, "Sound", -108, Setting("sound"))
     MakeToggle(frame, "Chat reminder on boss kill", -134, Setting("chat"))
     MakeToggle(frame, "Chat message when you gain Reals", -160, Setting("pickup"))
-    local minimapToggle = MakeToggle(frame, "Minimap icon", -186,
+    MakeToggle(frame, "Skip bosses already looted today", -186, Setting("skipLooted"))
+    local minimapToggle = MakeToggle(frame, "Minimap icon", -212,
         function() return not db.minimap.hide end,
         SetMinimapShown)
     if not ns.HasMinimap() then
@@ -426,34 +435,34 @@ local function BuildOptions()
         minimapToggle:SetAlpha(0.4)
     end
 
-    Divider(frame, -220)
+    Divider(frame, -246)
 
     -- Look
-    SectionTitle(frame, "LOOK", -232)
+    SectionTitle(frame, "LOOK", -258)
 
-    MakeSlider(frame, "Alert duration (seconds)", -250, 2, 15,
+    MakeSlider(frame, "Alert duration (seconds)", -276, 2, 15,
         function() return db.duration end,
         function(value) db.duration = value end)
-    MakeSlider(frame, "Alert text size", -292, 16, 60,
+    MakeSlider(frame, "Alert text size", -318, 16, 60,
         function() return db.fontSize end,
         function(value)
             db.fontSize = value
             ns.ApplySettings()
         end)
 
-    MakeThemeCycler(frame, -334)
+    MakeThemeCycler(frame, -360)
 
-    Divider(frame, -370)
+    Divider(frame, -396)
 
     -- Footer
     local resetWidth = 104
     local test = MakeButton(frame, "Test alert", ns.Test)
-    test:SetPoint("TOPLEFT", PAD, -382)
-    test:SetPoint("TOPRIGHT", -(PAD + resetWidth + 7), -382)
+    test:SetPoint("TOPLEFT", PAD, -408)
+    test:SetPoint("TOPRIGHT", -(PAD + resetWidth + 7), -408)
 
     local reset = MakeButton(frame, "Reset position", ns.ResetPosition, true)
     reset:SetWidth(resetWidth)
-    reset:SetPoint("TOPRIGHT", -PAD, -382)
+    reset:SetPoint("TOPRIGHT", -PAD, -408)
 
     local hintText = Label(frame, 10)
     hintText:SetPoint("BOTTOM", 0, 11)

@@ -2,7 +2,7 @@ local ADDON, ns = ...
 
 -- Minimap icon -------------------------------------------------------------------
 -- LibDataBroker + LibDBIcon are optional: if they failed to load, the addon still
--- works and the minimap checkbox is simply disabled.
+-- works and the minimap switch is simply disabled.
 
 local LDB = LibStub and LibStub("LibDataBroker-1.1", true)
 local DBIcon = LibStub and LibStub("LibDBIcon-1.0", true)
@@ -56,78 +56,259 @@ local function SetMinimapShown(shown)
     if shown then DBIcon:Show(ADDON) else DBIcon:Hide(ADDON) end
 end
 
--- Settings window ----------------------------------------------------------------
+-- Settings menu ------------------------------------------------------------------
+-- Drawn from flat colour textures rather than Blizzard templates, so it looks the
+-- same on every client and can be re-skinned per theme. Every themed piece registers
+-- a painter with Skin(); ns.ApplyTheme() repaints them all.
+
+local WIDTH, PAD = 300, 14
+local INNER = WIDTH - PAD * 2
 
 local options
+local painters = {}
 
-local function MakeCheckbox(parent, label, get, set)
-    local check = CreateFrame("CheckButton", nil, parent, "UICheckButtonTemplate")
-    check:SetSize(24, 24)
-
-    local labelText = check:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-    labelText:SetPoint("LEFT", check, "RIGHT", 2, 0)
-    labelText:SetText(label)
-
-    check:SetScript("OnClick", function(self)
-        set(self:GetChecked() and true or false)
-    end)
-    check.Refresh = function(self)
-        self:SetChecked(get())
-    end
-    return check
+local function Skin(painter)
+    painters[#painters + 1] = painter
 end
 
--- Built by hand rather than from a slider template, because the stock templates
--- differ between client versions.
-local function MakeSlider(parent, label, minValue, maxValue, get, set)
-    local slider = CreateFrame("Slider", nil, parent, "BackdropTemplate")
+function ns.ApplyTheme()
+    local theme = ns.GetTheme()
+    for _, painter in ipairs(painters) do painter(theme) end
+    ns.ApplySettings()
+end
+
+local function Colour(texture, colour, alpha)
+    texture:SetColorTexture(colour[1], colour[2], colour[3], alpha or 1)
+end
+
+local function Lighten(colour, factor)
+    return {
+        math.min(colour[1] * factor, 1),
+        math.min(colour[2] * factor, 1),
+        math.min(colour[3] * factor, 1),
+    }
+end
+
+local function Label(parent, size, flags)
+    local label = parent:CreateFontString(nil, "OVERLAY")
+    label:SetFont(STANDARD_TEXT_FONT, size, flags or "")
+    return label
+end
+
+local function Click()
+    pcall(PlaySound, 856) -- checkbox tick
+end
+
+-- One-pixel outline; returns a function that sets its colour
+local function Outline(frame, layer)
+    local edges = {}
+    for i = 1, 4 do edges[i] = frame:CreateTexture(nil, layer or "BORDER") end
+    edges[1]:SetPoint("TOPLEFT") edges[1]:SetPoint("TOPRIGHT") edges[1]:SetHeight(1)
+    edges[2]:SetPoint("BOTTOMLEFT") edges[2]:SetPoint("BOTTOMRIGHT") edges[2]:SetHeight(1)
+    edges[3]:SetPoint("TOPLEFT") edges[3]:SetPoint("BOTTOMLEFT") edges[3]:SetWidth(1)
+    edges[4]:SetPoint("TOPRIGHT") edges[4]:SetPoint("BOTTOMRIGHT") edges[4]:SetWidth(1)
+    return function(colour, alpha)
+        for i = 1, 4 do Colour(edges[i], colour, alpha) end
+    end
+end
+
+local function SectionTitle(parent, label, y)
+    local title = Label(parent, 10)
+    title:SetPoint("TOPLEFT", PAD + 8, y)
+    title:SetText(label)
+    Skin(function(theme)
+        title:SetTextColor(theme.accent[1], theme.accent[2], theme.accent[3])
+    end)
+end
+
+local function Divider(parent, y)
+    local line = parent:CreateTexture(nil, "ARTWORK")
+    line:SetHeight(1)
+    line:SetPoint("TOPLEFT", 1, y)
+    line:SetPoint("TOPRIGHT", -1, y)
+    Skin(function(theme) Colour(line, theme.border) end)
+end
+
+-- A full-width row with the label on the left and an on/off switch on the right
+local function MakeToggle(parent, label, y, get, set)
+    local row = CreateFrame("Button", nil, parent)
+    row:SetSize(INNER, 26)
+    row:SetPoint("TOPLEFT", PAD, y)
+
+    local hover = row:CreateTexture(nil, "BACKGROUND")
+    hover:SetAllPoints()
+    hover:SetColorTexture(1, 1, 1, 0.05)
+    hover:Hide()
+    row:SetScript("OnEnter", function() hover:Show() end)
+    row:SetScript("OnLeave", function() hover:Hide() end)
+
+    local text = Label(row, 12)
+    text:SetPoint("LEFT", 8, 0)
+    text:SetText(label)
+
+    local track = row:CreateTexture(nil, "ARTWORK")
+    track:SetSize(32, 14)
+    track:SetPoint("RIGHT", -8, 0)
+
+    local knob = row:CreateTexture(nil, "OVERLAY")
+    knob:SetSize(12, 10)
+
+    local function Paint(theme)
+        local on = get()
+        knob:ClearAllPoints()
+        if on then
+            knob:SetPoint("RIGHT", track, "RIGHT", -2, 0)
+            Colour(track, theme.accent)
+            knob:SetColorTexture(1, 1, 1, 1)
+            text:SetTextColor(theme.text[1], theme.text[2], theme.text[3])
+        else
+            knob:SetPoint("LEFT", track, "LEFT", 2, 0)
+            Colour(track, theme.raised)
+            Colour(knob, theme.muted)
+            text:SetTextColor(theme.muted[1], theme.muted[2], theme.muted[3])
+        end
+    end
+
+    row:SetScript("OnClick", function()
+        set(not get())
+        Click()
+        Paint(ns.GetTheme())
+    end)
+    Skin(Paint)
+    return row
+end
+
+local function MakeSlider(parent, label, y, minValue, maxValue, get, set)
+    local holder = CreateFrame("Frame", nil, parent)
+    holder:SetSize(INNER, 36)
+    holder:SetPoint("TOPLEFT", PAD, y)
+
+    local name = Label(holder, 12)
+    name:SetPoint("TOPLEFT", 8, 0)
+    name:SetText(label)
+
+    local value = Label(holder, 12)
+    value:SetPoint("TOPRIGHT", -8, 0)
+
+    local slider = CreateFrame("Slider", nil, holder)
     slider:SetOrientation("HORIZONTAL")
-    slider:SetSize(220, 16)
-    slider:SetBackdrop({
-        bgFile = "Interface\\Buttons\\UI-SliderBar-Background",
-        edgeFile = "Interface\\Buttons\\UI-SliderBar-Border",
-        tile = true, tileSize = 8, edgeSize = 8,
-        insets = { left = 3, right = 3, top = 6, bottom = 6 },
-    })
-    slider:SetThumbTexture("Interface\\Buttons\\UI-SliderBar-Button-Horizontal")
+    slider:SetHeight(14)
+    slider:SetPoint("BOTTOMLEFT", 8, 2)
+    slider:SetPoint("BOTTOMRIGHT", -8, 2)
+    slider:EnableMouse(true)
     slider:SetMinMaxValues(minValue, maxValue)
     slider:SetValueStep(1)
     if slider.SetObeyStepOnDrag then slider:SetObeyStepOnDrag(true) end
 
-    local title = slider:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    title:SetPoint("BOTTOMLEFT", slider, "TOPLEFT", 0, 3)
+    local track = slider:CreateTexture(nil, "BACKGROUND")
+    track:SetHeight(4)
+    track:SetPoint("LEFT")
+    track:SetPoint("RIGHT")
 
-    slider:SetScript("OnValueChanged", function(_, value)
-        value = math.floor(value + 0.5)
-        title:SetText(label .. ": |cffffffff" .. value .. "|r")
-        if value ~= get() then set(value) end
+    local thumb = slider:CreateTexture(nil, "OVERLAY")
+    thumb:SetSize(8, 14)
+    thumb:SetColorTexture(1, 1, 1, 1)
+    slider:SetThumbTexture(thumb)
+
+    -- The filled part of the track simply stretches from the left edge to the thumb
+    local fill = slider:CreateTexture(nil, "ARTWORK")
+    fill:SetHeight(4)
+    fill:SetPoint("LEFT")
+    fill:SetPoint("RIGHT", thumb, "CENTER")
+
+    slider:SetScript("OnValueChanged", function(_, raw)
+        local rounded = math.floor(raw + 0.5)
+        value:SetText(rounded)
+        if rounded ~= get() then set(rounded) end
     end)
-    slider.Refresh = function(self)
-        title:SetText(label .. ": |cffffffff" .. get() .. "|r")
-        self:SetValue(get())
-    end
-    return slider
+
+    Skin(function(theme)
+        Colour(track, theme.raised)
+        Colour(fill, theme.accent)
+        name:SetTextColor(theme.text[1], theme.text[2], theme.text[3])
+        value:SetTextColor(theme.muted[1], theme.muted[2], theme.muted[3])
+        value:SetText(get())
+        slider:SetValue(get())
+    end)
+    return holder
 end
 
-local function MakeButton(parent, label, width, onClick)
-    local button = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
-    button:SetSize(width, 22)
-    button:SetText(label)
-    button:SetScript("OnClick", onClick)
+local function MakeButton(parent, label, onClick)
+    local button = CreateFrame("Button", nil, parent)
+    button:SetHeight(28)
+
+    local background = button:CreateTexture(nil, "BACKGROUND")
+    background:SetAllPoints()
+
+    local text = Label(button, 12)
+    text:SetPoint("CENTER")
+    text:SetText(label)
+    text:SetTextColor(1, 1, 1)
+
+    local hovered = false
+    local function Paint(theme)
+        Colour(background, hovered and Lighten(theme.accent, 1.25) or theme.accent)
+    end
+    button:SetScript("OnEnter", function() hovered = true Paint(ns.GetTheme()) end)
+    button:SetScript("OnLeave", function() hovered = false Paint(ns.GetTheme()) end)
+    button:SetScript("OnClick", function()
+        Click()
+        onClick()
+    end)
+    Skin(Paint)
     return button
 end
 
+-- A swatch previews its own theme's colours no matter which theme is active
+local function MakeSwatch(parent, key, x, y, width)
+    local swatchTheme = ns.themes[key]
+    local swatch = CreateFrame("Button", nil, parent)
+    swatch:SetSize(width, 28)
+    swatch:SetPoint("TOPLEFT", x, y)
+
+    local background = swatch:CreateTexture(nil, "BACKGROUND")
+    background:SetAllPoints()
+    Colour(background, swatchTheme.raised)
+
+    local bar = swatch:CreateTexture(nil, "ARTWORK")
+    bar:SetPoint("BOTTOMLEFT")
+    bar:SetPoint("BOTTOMRIGHT")
+    bar:SetHeight(3)
+    Colour(bar, swatchTheme.accent)
+
+    local text = Label(swatch, 11)
+    text:SetPoint("CENTER", 0, 1)
+    text:SetText(swatchTheme.name)
+
+    local setOutline = Outline(swatch, "OVERLAY")
+
+    Skin(function()
+        local selected = ns.GetThemeKey() == key
+        setOutline(selected and swatchTheme.accent or swatchTheme.border)
+        swatch:SetAlpha(selected and 1 or 0.6)
+        local colour = selected and swatchTheme.text or swatchTheme.muted
+        text:SetTextColor(colour[1], colour[2], colour[3])
+    end)
+
+    swatch:SetScript("OnEnter", function() swatch:SetAlpha(1) end)
+    swatch:SetScript("OnLeave", function()
+        swatch:SetAlpha(ns.GetThemeKey() == key and 1 or 0.6)
+    end)
+    swatch:SetScript("OnClick", function()
+        ns.db.theme = key
+        Click()
+        ns.ApplyTheme()
+    end)
+    return swatch
+end
+
 local function BuildOptions()
-    local frame = CreateFrame("Frame", "RealReminderOptions", UIParent, "BackdropTemplate")
-    frame:SetSize(320, 430)
+    local db = ns.db
+
+    local frame = CreateFrame("Frame", "RealReminderOptions", UIParent)
+    frame:SetSize(WIDTH, 440)
     frame:SetPoint("CENTER")
     frame:SetFrameStrata("DIALOG")
-    frame:SetBackdrop({
-        bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background",
-        edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border",
-        tile = true, tileSize = 32, edgeSize = 32,
-        insets = { left = 11, right = 12, top = 12, bottom = 11 },
-    })
     frame:EnableMouse(true)
     frame:SetMovable(true)
     frame:SetClampedToScreen(true)
@@ -137,98 +318,136 @@ local function BuildOptions()
     frame:Hide()
     tinsert(UISpecialFrames, "RealReminderOptions") -- close with Escape
 
-    local title = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-    title:SetPoint("TOP", 0, -20)
-    title:SetText("RealReminder |cff808080" .. ns.Version() .. "|r")
+    local background = frame:CreateTexture(nil, "BACKGROUND")
+    background:SetAllPoints()
+    local setOutline = Outline(frame)
 
-    local countText = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-    countText:SetPoint("TOP", title, "BOTTOM", 0, -6)
+    -- Header: accent strip, Reals icon, title, live Reals count, close button
+    local strip = frame:CreateTexture(nil, "ARTWORK")
+    strip:SetHeight(2)
+    strip:SetPoint("TOPLEFT", 1, -1)
+    strip:SetPoint("TOPRIGHT", -1, -1)
 
-    local db = ns.db
-    local widgets = {}
-    local previous
+    local icon = frame:CreateTexture(nil, "ARTWORK")
+    icon:SetSize(26, 26)
+    icon:SetPoint("TOPLEFT", PAD + 6, -14)
+    icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) -- trim the built-in icon border
 
-    local function AddCheckbox(label, key, onChange)
-        local check = MakeCheckbox(frame, label,
-            function() return db[key] end,
-            function(value)
-                db[key] = value
-                if onChange then onChange(value) end
-                ns.ApplySettings()
-            end)
-        if previous then
-            check:SetPoint("TOPLEFT", previous, "BOTTOMLEFT", 0, -2)
-        else
-            check:SetPoint("TOPLEFT", frame, "TOPLEFT", 24, -70)
+    local title = Label(frame, 15)
+    title:SetPoint("TOPLEFT", icon, "TOPRIGHT", 10, 0)
+    title:SetText("RealReminder")
+
+    local countText = Label(frame, 11)
+    countText:SetPoint("BOTTOMLEFT", icon, "BOTTOMRIGHT", 10, 0)
+
+    local close = CreateFrame("Button", nil, frame)
+    close:SetSize(22, 22)
+    close:SetPoint("TOPRIGHT", -10, -12)
+    local closeText = Label(close, 14)
+    closeText:SetPoint("CENTER")
+    closeText:SetText("x")
+    close:SetScript("OnClick", function() frame:Hide() end)
+    close:SetScript("OnEnter", function() closeText:SetTextColor(1, 1, 1) end)
+    close:SetScript("OnLeave", function()
+        local muted = ns.GetTheme().muted
+        closeText:SetTextColor(muted[1], muted[2], muted[3])
+    end)
+
+    Skin(function(theme)
+        Colour(background, theme.bg, 0.97)
+        setOutline(theme.border)
+        Colour(strip, theme.accent)
+        icon:SetTexture(ns.RealIconID())
+        title:SetTextColor(theme.text[1], theme.text[2], theme.text[3])
+        countText:SetTextColor(theme.muted[1], theme.muted[2], theme.muted[3])
+        closeText:SetTextColor(theme.muted[1], theme.muted[2], theme.muted[3])
+    end)
+
+    Divider(frame, -54)
+
+    -- Cues
+    SectionTitle(frame, "CUES", -66)
+
+    local function Setting(key)
+        return function() return db[key] end, function(value)
+            db[key] = value
+            ns.ApplySettings()
         end
-        previous = check
-        widgets[#widgets + 1] = check
-        return check
     end
 
-    AddCheckbox("Bouncing on-screen alert", "alert")
-    AddCheckbox("Alert can be clicked (shift-click to link)", "clickable")
-    AddCheckbox("Play a sound", "sound")
-    AddCheckbox("Chat reminder when a boss dies", "chat")
-    AddCheckbox("Chat message when you gain Reals", "pickup")
-
-    local minimapCheck = MakeCheckbox(frame, "Show minimap icon",
+    MakeToggle(frame, "On-screen alert", -82, Setting("alert"))
+    MakeToggle(frame, "Sound", -108, Setting("sound"))
+    MakeToggle(frame, "Chat reminder on boss kill", -134, Setting("chat"))
+    MakeToggle(frame, "Chat message when you gain Reals", -160, Setting("pickup"))
+    local minimapToggle = MakeToggle(frame, "Minimap icon", -186,
         function() return not db.minimap.hide end,
         SetMinimapShown)
-    minimapCheck:SetPoint("TOPLEFT", previous, "BOTTOMLEFT", 0, -2)
-    if not ns.HasMinimap() then minimapCheck:Disable() end
-    widgets[#widgets + 1] = minimapCheck
+    if not ns.HasMinimap() then
+        minimapToggle:Disable()
+        minimapToggle:SetAlpha(0.4)
+    end
 
-    local durationSlider = MakeSlider(frame, "Alert duration (seconds)", 2, 15,
+    Divider(frame, -220)
+
+    -- Look
+    SectionTitle(frame, "LOOK", -232)
+
+    MakeSlider(frame, "Alert duration (seconds)", -250, 2, 15,
         function() return db.duration end,
         function(value) db.duration = value end)
-    durationSlider:SetPoint("TOPLEFT", minimapCheck, "BOTTOMLEFT", 4, -30)
-    widgets[#widgets + 1] = durationSlider
-
-    local sizeSlider = MakeSlider(frame, "Alert text size", 16, 60,
+    MakeSlider(frame, "Alert text size", -292, 16, 60,
         function() return db.fontSize end,
         function(value)
             db.fontSize = value
             ns.ApplySettings()
         end)
-    sizeSlider:SetPoint("TOPLEFT", durationSlider, "BOTTOMLEFT", 0, -34)
-    widgets[#widgets + 1] = sizeSlider
 
-    local moveButton
-    local function RefreshMoveButton()
-        moveButton:SetText(ns.IsMoving() and "Lock alert" or "Move alert")
+    local gap = 7
+    local swatchWidth = (INNER - gap * 2) / 3
+    for index, key in ipairs(ns.themeOrder) do
+        MakeSwatch(frame, key, PAD + (index - 1) * (swatchWidth + gap), -338, swatchWidth)
     end
 
-    local testButton = MakeButton(frame, "Test", 84, function()
-        if ns.IsMoving() then
-            ns.SetMoveMode(false)
-            RefreshMoveButton()
-        end
-        ns.Test()
+    Divider(frame, -378)
+
+    -- Footer
+    local test = MakeButton(frame, "Test alert", ns.Test)
+    test:SetPoint("TOPLEFT", PAD, -390)
+    test:SetPoint("TOPRIGHT", -PAD, -390)
+
+    local hintText = Label(frame, 10)
+    hintText:SetPoint("BOTTOMLEFT", PAD, 12)
+    hintText:SetText("Test, then drag the alert to move it")
+
+    local reset = CreateFrame("Button", nil, frame)
+    local resetText = Label(reset, 10)
+    resetText:SetPoint("RIGHT")
+    resetText:SetText("Reset position")
+    reset:SetSize(90, 14)
+    reset:SetPoint("BOTTOMRIGHT", -PAD, 10)
+    reset:SetScript("OnClick", function()
+        Click()
+        ns.ResetPosition()
     end)
-    testButton:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 22, 50)
-
-    moveButton = MakeButton(frame, "Move alert", 96, function()
-        ns.SetMoveMode(not ns.IsMoving())
-        RefreshMoveButton()
+    reset:SetScript("OnEnter", function() resetText:SetTextColor(1, 1, 1) end)
+    reset:SetScript("OnLeave", function()
+        local accent = ns.GetTheme().accent
+        resetText:SetTextColor(accent[1], accent[2], accent[3])
     end)
-    moveButton:SetPoint("LEFT", testButton, "RIGHT", 4, 0)
 
-    local resetButton = MakeButton(frame, "Reset position", 96, ns.ResetPosition)
-    resetButton:SetPoint("LEFT", moveButton, "RIGHT", 4, 0)
-
-    local closeButton = MakeButton(frame, "Close", 96, function() frame:Hide() end)
-    closeButton:SetPoint("BOTTOM", frame, "BOTTOM", 0, 20)
+    Skin(function(theme)
+        hintText:SetTextColor(theme.muted[1], theme.muted[2], theme.muted[3])
+        resetText:SetTextColor(theme.accent[1], theme.accent[2], theme.accent[3])
+    end)
 
     frame:SetScript("OnShow", function()
         local count = ns.RealCount()
-        countText:SetText(count and ("You have |cffffd100" .. count .. "|r Reals") or "")
-        for _, widget in ipairs(widgets) do widget:Refresh() end
-        RefreshMoveButton()
+        countText:SetText(count and (count .. " Reals  |  " .. ns.Version()) or ns.Version())
+        ns.ApplyTheme()
+        ns.SetPreview(true)
     end)
-    -- Never leave the alert stuck in drag mode once the window is gone
     frame:SetScript("OnHide", function()
-        if ns.IsMoving() then ns.SetMoveMode(false) end
+        ns.SetPreview(false)
     end)
 
     return frame

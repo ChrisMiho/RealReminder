@@ -6,6 +6,8 @@ globals = {
     "RealReminderDB",
     "SLASH_REALREMINDER1",
     "SLASH_REALREMINDER2",
+    "SLASH_REALREMINDER3",
+    "SLASH_REALREMINDER4",
     "SlashCmdList",
 }
 
@@ -26,6 +28,7 @@ read_globals = {
     "STANDARD_TEXT_FONT",
     "SetItemRef",
     "UIParent",
+    "UnitFactionGroup",
     "UISpecialFrames",
     "tinsert",
 }

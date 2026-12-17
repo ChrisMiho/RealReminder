@@ -16,11 +16,14 @@ Click the Reals link (in chat or on the bouncing alert) for the tooltip, or shif
 
 ## Settings
 
-Type `/rr` or left-click the minimap icon. You can turn each part on or off, change how long the alert stays up and how big it is, and drag it somewhere else on screen.
+Type `/rr`, `/real` or `/reals`, or left-click the minimap icon.
 
-- `/rr` - open settings
-- `/rr test` - fire a test reminder
-- Right-click the minimap icon - fire a test reminder
+- On/off switches for the on-screen alert, the sound, each chat message and the minimap icon
+- Alert duration and text size
+- Three themes: Horde, Alliance and Midnight
+- To move the alert, press **Test alert** in the menu and drag it where you want it
+
+`/rr test` or a right-click on the minimap icon fires a test reminder.
 
 ## Install
 

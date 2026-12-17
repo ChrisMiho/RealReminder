@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.4.0
+
+- Redesigned settings menu with three themes: Horde, Alliance and Midnight. It starts on your character's faction; the theme also tints the on-screen alert.
+- Simple on/off switches for the on-screen alert, sound, both chat messages and the minimap icon.
+- Moving the alert no longer needs an unlock button: open the menu, press Test alert, and drag it.
+- `/real` and `/reals` open the menu as well as `/rr`.
+
 ## v0.3.0
 
 - Chat message with your running total every time you gain Reals.

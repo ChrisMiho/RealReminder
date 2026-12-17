@@ -15,7 +15,6 @@ local BOUNCE_SPEED = 6   -- higher = faster bounces
 
 ns.defaults = {
     alert = true,      -- bouncing on-screen text
-    clickable = true,  -- alert text reacts to clicks
     sound = true,      -- raid warning sound with the alert
     chat = true,       -- chat line on boss kill
     pickup = true,     -- chat line when Reals are gained
@@ -23,6 +22,7 @@ ns.defaults = {
     fontSize = 32,
     pos = { x = 0, y = 220 }, -- offset from screen centre
     minimap = { hide = false },
+    -- theme is deliberately absent: nil means "follow the character's faction"
 }
 
 local function ApplyDefaults(db, defaults)
@@ -96,50 +96,115 @@ local function RealCount()
 end
 ns.RealCount = RealCount
 
+-- Themes -----------------------------------------------------------------------
+-- Colours are {r, g, b}. "alert" tints the on-screen text; the rest skin the menu.
+
+ns.themes = {
+    horde = {
+        name = "Horde",
+        accent = { 0.80, 0.16, 0.14 },
+        bg = { 0.075, 0.045, 0.045 },
+        raised = { 0.14, 0.08, 0.075 },
+        border = { 0.32, 0.11, 0.10 },
+        text = { 0.96, 0.92, 0.88 },
+        muted = { 0.62, 0.52, 0.50 },
+        alert = { 1.00, 0.32, 0.24 },
+    },
+    alliance = {
+        name = "Alliance",
+        accent = { 0.20, 0.47, 0.92 },
+        bg = { 0.04, 0.055, 0.09 },
+        raised = { 0.075, 0.105, 0.17 },
+        border = { 0.13, 0.23, 0.43 },
+        text = { 0.92, 0.95, 1.00 },
+        muted = { 0.52, 0.60, 0.72 },
+        alert = { 0.40, 0.68, 1.00 },
+    },
+    midnight = {
+        name = "Midnight",
+        accent = { 0.56, 0.40, 0.96 },
+        bg = { 0.045, 0.04, 0.07 },
+        raised = { 0.095, 0.085, 0.14 },
+        border = { 0.21, 0.17, 0.33 },
+        text = { 0.93, 0.92, 0.98 },
+        muted = { 0.56, 0.54, 0.66 },
+        alert = { 0.76, 0.64, 1.00 },
+    },
+}
+ns.themeOrder = { "horde", "alliance", "midnight" }
+
+function ns.GetThemeKey()
+    local key = ns.db.theme
+    if key and ns.themes[key] then return key end
+    local faction = UnitFactionGroup and UnitFactionGroup("player")
+    if faction == "Horde" then return "horde" end
+    if faction == "Alliance" then return "alliance" end
+    return "midnight"
+end
+
+function ns.GetTheme()
+    return ns.themes[ns.GetThemeKey()]
+end
+
 -- On-screen bouncing alert -----------------------------------------------------
 
 local alert = CreateFrame("Frame", "RealReminderAlert", UIParent)
 alert:SetSize(520, 60)
 alert:SetFrameStrata("HIGH")
 alert:SetClampedToScreen(true)
+alert:SetMovable(true)
 alert:Hide()
-
--- Only visible while the alert is unlocked for moving
-local moveBackground = alert:CreateTexture(nil, "BACKGROUND")
-moveBackground:SetAllPoints(alert)
-moveBackground:SetColorTexture(0, 0, 0, 0.6)
-moveBackground:Hide()
 
 local text = alert:CreateFontString(nil, "OVERLAY")
 text:SetFont(STANDARD_TEXT_FONT, ns.defaults.fontSize, "THICKOUTLINE")
 text:SetPoint("CENTER", alert, "CENTER", 0, 0)
-text:SetTextColor(1, 0.82, 0)
 
-local moving = false
+-- Shown under the alert while the settings menu is open
+local hint = alert:CreateFontString(nil, "OVERLAY")
+hint:SetFont(STANDARD_TEXT_FONT, 12, "OUTLINE")
+hint:SetPoint("TOP", alert, "BOTTOM", 0, 4)
+hint:SetTextColor(1, 1, 1, 0.8)
+hint:SetText("Drag to move")
+hint:Hide()
+
+-- While the settings menu is open the alert is a preview: it stays up and can be dragged
+local previewing = false
 local elapsed = 0
 
 alert:SetScript("OnUpdate", function(self, dt)
-    if moving then return end
-
     elapsed = elapsed + dt
+    -- abs(sin) gives a ball-style bounce off the baseline
+    local y = math.abs(math.sin(elapsed * BOUNCE_SPEED)) * BOUNCE_HEIGHT
+    text:SetPoint("CENTER", self, "CENTER", 0, y)
+
+    if previewing then
+        self:SetAlpha(1)
+        return
+    end
+
     local duration = ns.db.duration
     if elapsed >= duration then
         self:Hide()
         return
     end
-    -- abs(sin) gives a ball-style bounce off the baseline
-    local y = math.abs(math.sin(elapsed * BOUNCE_SPEED)) * BOUNCE_HEIGHT
-    text:SetPoint("CENTER", self, "CENTER", 0, y)
-
     local remaining = duration - elapsed
     self:SetAlpha(remaining < FADE_TIME and (remaining / FADE_TIME) or 1)
 end)
 
--- Invisible button sized to the text so the alert itself can be clicked:
--- click = tooltip, shift-click = put the link in your chat box.
+local function SavePosition()
+    local x, y = alert:GetCenter()
+    local parentX, parentY = UIParent:GetCenter()
+    if not (x and parentX) then return end
+    ns.db.pos.x = math.floor(x - parentX + 0.5)
+    ns.db.pos.y = math.floor(y - parentY + 0.5)
+end
+
+-- Invisible button sized to the text. Click = tooltip, shift-click = put the link
+-- in your chat box, and (while previewing) drag = move the alert.
 local currentLink
 local button = CreateFrame("Button", nil, alert)
 button:RegisterForClicks("AnyUp")
+button:RegisterForDrag("LeftButton")
 button:SetPoint("TOPLEFT", text, "TOPLEFT", 0, 0)
 button:SetPoint("BOTTOMRIGHT", text, "BOTTOMRIGHT", 0, 0)
 button:SetScript("OnClick", function(_, mouseButton)
@@ -153,22 +218,11 @@ button:SetScript("OnClick", function(_, mouseButton)
         if linkData then pcall(SetItemRef, linkData, currentLink, mouseButton) end
     end
 end)
-
-local function SavePosition()
-    local x, y = alert:GetCenter()
-    local parentX, parentY = UIParent:GetCenter()
-    if not (x and parentX) then return end
-    ns.db.pos.x = math.floor(x - parentX + 0.5)
-    ns.db.pos.y = math.floor(y - parentY + 0.5)
-end
-
-alert:SetMovable(true)
-alert:RegisterForDrag("LeftButton")
-alert:SetScript("OnDragStart", function(self)
-    if moving then self:StartMoving() end
+button:SetScript("OnDragStart", function()
+    if previewing then alert:StartMoving() end
 end)
-alert:SetScript("OnDragStop", function(self)
-    self:StopMovingOrSizing()
+button:SetScript("OnDragStop", function()
+    alert:StopMovingOrSizing()
     SavePosition()
     ns.ApplySettings() -- re-anchor to the saved offset
 end)
@@ -179,40 +233,27 @@ function ns.ApplySettings()
     alert:ClearAllPoints()
     alert:SetPoint("CENTER", UIParent, "CENTER", db.pos.x, db.pos.y)
     text:SetFont(STANDARD_TEXT_FONT, db.fontSize, "THICKOUTLINE")
-    button:SetShown(db.clickable and not moving)
+    local color = ns.GetTheme().alert
+    text:SetTextColor(color[1], color[2], color[3])
+    if not db.alert then alert:Hide() end
 end
 
 local function ShowAlert()
-    if moving then return end
     local db = ns.db
     if db.sound then pcall(PlaySound, 8959) end -- raid warning sound
     if not db.alert then return end
 
     currentLink = RealLink()
-    text:SetText("|T" .. ns.RealIconID() .. ":0|t Loot your " .. currentLink .. "|cffffd100!|r")
+    text:SetText("|T" .. ns.RealIconID() .. ":0|t Loot your " .. currentLink .. "!")
     elapsed = 0
     alert:SetAlpha(1)
     alert:Show()
 end
 
-function ns.IsMoving()
-    return moving
-end
-
--- Unlocked: the alert stays on screen with a dark backing and can be dragged
-function ns.SetMoveMode(enable)
-    moving = enable and true or false
-    alert:EnableMouse(moving)
-    moveBackground:SetShown(moving)
-    if moving then
-        text:SetPoint("CENTER", alert, "CENTER", 0, 0)
-        text:SetText("RealReminder - drag me")
-        alert:SetAlpha(1)
-        alert:Show()
-    else
-        alert:Hide()
-    end
-    ns.ApplySettings()
+function ns.SetPreview(enable)
+    previewing = enable and true or false
+    hint:SetShown(previewing)
+    if not previewing then alert:Hide() end
 end
 
 function ns.ResetPosition()
@@ -301,7 +342,9 @@ frame:SetScript("OnEvent", function(_, event, ...)
 end)
 
 SLASH_REALREMINDER1 = "/rr"
-SLASH_REALREMINDER2 = "/realreminder"
+SLASH_REALREMINDER2 = "/real"
+SLASH_REALREMINDER3 = "/reals"
+SLASH_REALREMINDER4 = "/realreminder"
 SlashCmdList["REALREMINDER"] = function(msg)
     msg = (msg or ""):lower():match("^%s*(.-)%s*$")
     if msg == "test" then
@@ -309,7 +352,7 @@ SlashCmdList["REALREMINDER"] = function(msg)
     elseif msg == "" or msg == "config" or msg == "options" then
         if ns.ToggleOptions then ns.ToggleOptions() end
     else
-        Say("/rr - open settings")
+        Say("/rr, /real or /reals - open settings")
         Say("/rr test - fire a test reminder")
     end
 end

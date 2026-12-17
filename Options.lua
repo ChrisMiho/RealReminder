@@ -233,21 +233,30 @@ local function MakeSlider(parent, label, y, minValue, maxValue, get, set)
     return holder
 end
 
-local function MakeButton(parent, label, onClick)
+-- Primary buttons are filled with the accent colour; secondary ones are a quiet
+-- outlined panel so they don't compete with the primary action.
+local function MakeButton(parent, label, onClick, secondary)
     local button = CreateFrame("Button", nil, parent)
     button:SetHeight(28)
 
     local background = button:CreateTexture(nil, "BACKGROUND")
     background:SetAllPoints()
+    local setOutline = secondary and Outline(button)
 
     local text = Label(button, 12)
     text:SetPoint("CENTER")
     text:SetText(label)
-    text:SetTextColor(1, 1, 1)
 
     local hovered = false
     local function Paint(theme)
-        Colour(background, hovered and Lighten(theme.accent, 1.25) or theme.accent)
+        if secondary then
+            Colour(background, hovered and Lighten(theme.raised, 1.5) or theme.raised)
+            setOutline(hovered and theme.accent or theme.border)
+            text:SetTextColor(theme.text[1], theme.text[2], theme.text[3])
+        else
+            Colour(background, hovered and Lighten(theme.accent, 1.25) or theme.accent)
+            text:SetTextColor(1, 1, 1)
+        end
     end
     button:SetScript("OnEnter", function() hovered = true Paint(ns.GetTheme()) end)
     button:SetScript("OnLeave", function() hovered = false Paint(ns.GetTheme()) end)
@@ -411,33 +420,21 @@ local function BuildOptions()
     Divider(frame, -378)
 
     -- Footer
+    local resetWidth = 104
     local test = MakeButton(frame, "Test alert", ns.Test)
     test:SetPoint("TOPLEFT", PAD, -390)
-    test:SetPoint("TOPRIGHT", -PAD, -390)
+    test:SetPoint("TOPRIGHT", -(PAD + resetWidth + 7), -390)
+
+    local reset = MakeButton(frame, "Reset position", ns.ResetPosition, true)
+    reset:SetWidth(resetWidth)
+    reset:SetPoint("TOPRIGHT", -PAD, -390)
 
     local hintText = Label(frame, 10)
-    hintText:SetPoint("BOTTOMLEFT", PAD, 12)
-    hintText:SetText("Test, then drag the alert to move it")
-
-    local reset = CreateFrame("Button", nil, frame)
-    local resetText = Label(reset, 10)
-    resetText:SetPoint("RIGHT")
-    resetText:SetText("Reset position")
-    reset:SetSize(90, 14)
-    reset:SetPoint("BOTTOMRIGHT", -PAD, 10)
-    reset:SetScript("OnClick", function()
-        Click()
-        ns.ResetPosition()
-    end)
-    reset:SetScript("OnEnter", function() resetText:SetTextColor(1, 1, 1) end)
-    reset:SetScript("OnLeave", function()
-        local accent = ns.GetTheme().accent
-        resetText:SetTextColor(accent[1], accent[2], accent[3])
-    end)
+    hintText:SetPoint("BOTTOM", 0, 12)
+    hintText:SetText("Press Test alert, then drag the alert to move it")
 
     Skin(function(theme)
         hintText:SetTextColor(theme.muted[1], theme.muted[2], theme.muted[3])
-        resetText:SetTextColor(theme.accent[1], theme.accent[2], theme.accent[3])
     end)
 
     frame:SetScript("OnShow", function()

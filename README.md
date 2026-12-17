@@ -23,3 +23,7 @@ When a boss dies you get:
 ## Tuning
 
 Alert duration, bounce height and bounce speed are constants at the top of `RealReminder.lua`.
+
+## License
+
+[MIT](LICENSE)

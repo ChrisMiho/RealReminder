@@ -8,7 +8,9 @@ When a boss dies you get:
 
 - Bouncing on-screen text: "Loot your [Tarnished Undermine Real]!" (6 seconds, then fades)
 - A raid-warning sound
-- A reminder line in chat
+- A reminder line in chat with a clickable Reals link
+
+Click the link (in chat or on the bouncing alert) for the tooltip, or shift-click it to link Reals to other players.
 
 ## Install
 

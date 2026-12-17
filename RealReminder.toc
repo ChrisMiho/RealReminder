@@ -2,6 +2,15 @@
 ## Title: RealReminder
 ## Notes: Reminds you to pick up your Reals after a dungeon boss dies.
 ## Author: ChrisMiho
-## Version: 0.2.0
+## Version: @project-version@
+## IconTexture: 133799
+## SavedVariables: RealReminderDB
+## OptionalDeps: LibStub, CallbackHandler-1.0, LibDataBroker-1.1, LibDBIcon-1.0
+
+Libs\LibStub\LibStub.lua
+Libs\CallbackHandler-1.0\CallbackHandler-1.0.lua
+Libs\LibDataBroker-1.1\LibDataBroker-1.1.lua
+Libs\LibDBIcon-1.0\LibDBIcon-1.0.lua
 
 RealReminder.lua
+Options.lua

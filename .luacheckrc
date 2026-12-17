@@ -1,0 +1,31 @@
+std = "lua51"
+max_line_length = false
+exclude_files = { "Libs/", ".release/" }
+
+globals = {
+    "RealReminderDB",
+    "SLASH_REALREMINDER1",
+    "SLASH_REALREMINDER2",
+    "SlashCmdList",
+}
+
+read_globals = {
+    "C_AddOns",
+    "C_CurrencyInfo",
+    "ChatEdit_InsertLink",
+    "ChatFrame_OpenChat",
+    "CreateFrame",
+    "DEFAULT_CHAT_FRAME",
+    "GetAddOnMetadata",
+    "GetItemInfo",
+    "GetTime",
+    "ITEM_QUALITY_COLORS",
+    "IsModifiedClick",
+    "LibStub",
+    "PlaySound",
+    "STANDARD_TEXT_FONT",
+    "SetItemRef",
+    "UIParent",
+    "UISpecialFrames",
+    "tinsert",
+}

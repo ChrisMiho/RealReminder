@@ -1,1 +1,5 @@
 *.zip
+.release/
+Libs/
+CLAUDE.local.md
+.claude/settings.local.json

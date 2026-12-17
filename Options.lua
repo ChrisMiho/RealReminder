@@ -39,6 +39,15 @@ function ns.InitMinimap()
 
     DBIcon:Register(ADDON, launcher, ns.db.minimap)
     ns.minimapRegistered = true
+    ns.launcher = launcher
+end
+
+-- Currency data is often not ready at login, so the icon starts as a placeholder.
+-- Setting the field makes LibDataBroker tell the minimap button to redraw.
+function ns.RefreshMinimapIcon()
+    if not ns.launcher then return end
+    local icon = ns.RealIconID()
+    if ns.launcher.icon ~= icon then ns.launcher.icon = icon end
 end
 
 local function SetMinimapShown(shown)

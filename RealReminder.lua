@@ -281,11 +281,13 @@ frame:SetScript("OnEvent", function(_, event, ...)
         Say("loaded. Type /rr for settings.")
     elseif event == "PLAYER_ENTERING_WORLD" then
         lastCount = RealCount() or lastCount
+        if ns.RefreshMinimapIcon then ns.RefreshMinimapIcon() end
     elseif event == "CURRENCY_DISPLAY_UPDATE" then
         local currencyID = ...
         -- The event sometimes fires with no ID; only skip when it names a different currency
         if currencyID == nil or currencyID == REAL_CURRENCY_ID then
             CheckCount()
+            if ns.RefreshMinimapIcon then ns.RefreshMinimapIcon() end
         end
     elseif event == "ENCOUNTER_END" then
         local _, encounterName, _, _, success = ...

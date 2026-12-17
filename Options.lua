@@ -268,54 +268,84 @@ local function MakeButton(parent, label, onClick, secondary)
     return button
 end
 
--- A swatch previews its own theme's colours no matter which theme is active
-local function MakeSwatch(parent, key, x, y, width)
-    local swatchTheme = ns.themes[key]
-    local swatch = CreateFrame("Button", nil, parent)
-    swatch:SetSize(width, 28)
-    swatch:SetPoint("TOPLEFT", x, y)
+-- One row that steps through the themes: "Theme        <  Horde  >".
+-- The arrows go back and forward; clicking anywhere else on the row goes forward.
+local function MakeThemeCycler(parent, y)
+    local row = CreateFrame("Button", nil, parent)
+    row:SetSize(INNER, 26)
+    row:SetPoint("TOPLEFT", PAD, y)
 
-    local background = swatch:CreateTexture(nil, "BACKGROUND")
-    background:SetAllPoints()
-    Colour(background, swatchTheme.raised)
+    local hover = row:CreateTexture(nil, "BACKGROUND")
+    hover:SetAllPoints()
+    hover:SetColorTexture(1, 1, 1, 0.05)
+    hover:Hide()
 
-    local bar = swatch:CreateTexture(nil, "ARTWORK")
-    bar:SetPoint("BOTTOMLEFT")
-    bar:SetPoint("BOTTOMRIGHT")
-    bar:SetHeight(3)
-    Colour(bar, swatchTheme.accent)
+    local label = Label(row, 12)
+    label:SetPoint("LEFT", 8, 0)
+    label:SetText("Theme")
 
-    local text = Label(swatch, 11)
-    text:SetPoint("CENTER", 0, 1)
-    text:SetText(swatchTheme.name)
-
-    local setOutline = Outline(swatch, "OVERLAY")
-
-    Skin(function()
-        local selected = ns.GetThemeKey() == key
-        setOutline(selected and swatchTheme.accent or swatchTheme.border)
-        swatch:SetAlpha(selected and 1 or 0.6)
-        local colour = selected and swatchTheme.text or swatchTheme.muted
-        text:SetTextColor(colour[1], colour[2], colour[3])
-    end)
-
-    swatch:SetScript("OnEnter", function() swatch:SetAlpha(1) end)
-    swatch:SetScript("OnLeave", function()
-        swatch:SetAlpha(ns.GetThemeKey() == key and 1 or 0.6)
-    end)
-    swatch:SetScript("OnClick", function()
-        ns.db.theme = key
+    local function Step(direction)
+        local order = ns.themeOrder
+        local current = 1
+        for index, key in ipairs(order) do
+            if key == ns.GetThemeKey() then current = index end
+        end
+        ns.db.theme = order[(current - 1 + direction) % #order + 1]
         Click()
         ns.ApplyTheme()
+    end
+
+    local function Arrow(glyph, direction)
+        local arrow = CreateFrame("Button", nil, row)
+        arrow:SetSize(20, 26)
+        local text = Label(arrow, 13)
+        text:SetPoint("CENTER")
+        text:SetText(glyph)
+        arrow:SetScript("OnClick", function() Step(direction) end)
+        arrow:SetScript("OnEnter", function()
+            hover:Show()
+            text:SetTextColor(1, 1, 1)
+        end)
+        arrow:SetScript("OnLeave", function()
+            hover:Hide()
+            local muted = ns.GetTheme().muted
+            text:SetTextColor(muted[1], muted[2], muted[3])
+        end)
+        Skin(function(theme)
+            text:SetTextColor(theme.muted[1], theme.muted[2], theme.muted[3])
+        end)
+        return arrow
+    end
+
+    local nextArrow = Arrow(">", 1)
+    nextArrow:SetPoint("RIGHT", -2, 0)
+
+    -- Fixed width so the arrows stay put as the name changes
+    local name = Label(row, 12)
+    name:SetWidth(70)
+    name:SetJustifyH("CENTER")
+    name:SetPoint("RIGHT", nextArrow, "LEFT", 0, 0)
+
+    local previousArrow = Arrow("<", -1)
+    previousArrow:SetPoint("RIGHT", name, "LEFT", 0, 0)
+
+    row:SetScript("OnClick", function() Step(1) end)
+    row:SetScript("OnEnter", function() hover:Show() end)
+    row:SetScript("OnLeave", function() hover:Hide() end)
+
+    Skin(function(theme)
+        label:SetTextColor(theme.text[1], theme.text[2], theme.text[3])
+        name:SetText(theme.name)
+        name:SetTextColor(theme.accent[1], theme.accent[2], theme.accent[3])
     end)
-    return swatch
+    return row
 end
 
 local function BuildOptions()
     local db = ns.db
 
     local frame = CreateFrame("Frame", "RealReminderOptions", UIParent)
-    frame:SetSize(WIDTH, 440)
+    frame:SetSize(WIDTH, 432)
     frame:SetPoint("CENTER")
     frame:SetFrameStrata("DIALOG")
     frame:EnableMouse(true)
@@ -411,23 +441,19 @@ local function BuildOptions()
             ns.ApplySettings()
         end)
 
-    local gap = 7
-    local swatchWidth = (INNER - gap * 2) / 3
-    for index, key in ipairs(ns.themeOrder) do
-        MakeSwatch(frame, key, PAD + (index - 1) * (swatchWidth + gap), -338, swatchWidth)
-    end
+    MakeThemeCycler(frame, -334)
 
-    Divider(frame, -378)
+    Divider(frame, -370)
 
     -- Footer
     local resetWidth = 104
     local test = MakeButton(frame, "Test alert", ns.Test)
-    test:SetPoint("TOPLEFT", PAD, -390)
-    test:SetPoint("TOPRIGHT", -(PAD + resetWidth + 7), -390)
+    test:SetPoint("TOPLEFT", PAD, -382)
+    test:SetPoint("TOPRIGHT", -(PAD + resetWidth + 7), -382)
 
     local reset = MakeButton(frame, "Reset position", ns.ResetPosition, true)
     reset:SetWidth(resetWidth)
-    reset:SetPoint("TOPRIGHT", -PAD, -390)
+    reset:SetPoint("TOPRIGHT", -PAD, -382)
 
     local hintText = Label(frame, 10)
     hintText:SetPoint("BOTTOM", 0, 12)

@@ -14,7 +14,7 @@ Everything to paste into the CurseForge project page. Images are in `media/`.
 | License | MIT License |
 | Source | https://github.com/ChrisMiho/RealReminder |
 | Issues | https://github.com/ChrisMiho/RealReminder/issues |
-| Logo | `media/logo.png` (400 x 400) |
+| Logo | `media/logo.png` (400 x 400), or `media/logo@2x.png` (800 x 800). Regenerate with `python scripts/make_logo.py` |
 
 ## Summary
 

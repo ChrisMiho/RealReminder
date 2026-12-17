@@ -345,7 +345,7 @@ local function BuildOptions()
     local db = ns.db
 
     local frame = CreateFrame("Frame", "RealReminderOptions", UIParent)
-    frame:SetSize(WIDTH, 432)
+    frame:SetSize(WIDTH, 438)
     frame:SetPoint("CENTER")
     frame:SetFrameStrata("DIALOG")
     frame:EnableMouse(true)
@@ -393,7 +393,7 @@ local function BuildOptions()
     end)
 
     Skin(function(theme)
-        Colour(background, theme.bg, 0.97)
+        Colour(background, theme.bg)
         setOutline(theme.border)
         Colour(strip, theme.accent)
         icon:SetTexture(ns.RealIconID())
@@ -456,7 +456,7 @@ local function BuildOptions()
     reset:SetPoint("TOPRIGHT", -PAD, -382)
 
     local hintText = Label(frame, 10)
-    hintText:SetPoint("BOTTOM", 0, 12)
+    hintText:SetPoint("BOTTOM", 0, 11)
     hintText:SetText("Press Test alert, then drag the alert to move it")
 
     Skin(function(theme)
@@ -479,4 +479,64 @@ end
 function ns.ToggleOptions()
     if not options then options = BuildOptions() end
     options:SetShown(not options:IsShown())
+end
+
+function ns.OpenOptions()
+    if not options then options = BuildOptions() end
+    options:Show()
+end
+
+-- Game menu entries --------------------------------------------------------------
+-- An entry under Options > AddOns. The real menu is our own window, so the page
+-- there is just a short description and a button that opens it.
+
+function ns.InitGameOptions()
+    if ns.gameOptionsRegistered then return end
+
+    local panel = CreateFrame("Frame")
+    panel.name = "RealReminder"
+    panel:Hide()
+
+    local title = panel:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
+    title:SetPoint("TOPLEFT", 16, -16)
+    title:SetText("RealReminder")
+
+    local description = panel:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+    description:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -8)
+    description:SetWidth(520)
+    description:SetJustifyH("LEFT")
+    description:SetText("Reminds you to loot your Tarnished Undermine Reals when a boss dies.\n\n"
+        .. "You can also open the settings with /rr, /real or /reals, or from the minimap icon.")
+
+    local open = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
+    open:SetSize(180, 24)
+    open:SetPoint("TOPLEFT", description, "BOTTOMLEFT", 0, -16)
+    open:SetText("Open RealReminder settings")
+    open:SetScript("OnClick", function()
+        -- Get the game's own options window out of the way first
+        if SettingsPanel and SettingsPanel:IsShown() and HideUIPanel then
+            HideUIPanel(SettingsPanel)
+        end
+        ns.OpenOptions()
+    end)
+
+    if Settings and Settings.RegisterCanvasLayoutCategory and Settings.RegisterAddOnCategory then
+        local category = Settings.RegisterCanvasLayoutCategory(panel, panel.name)
+        Settings.RegisterAddOnCategory(category)
+    elseif InterfaceOptions_AddCategory then
+        InterfaceOptions_AddCategory(panel)
+    else
+        return
+    end
+    ns.gameOptionsRegistered = true
+end
+
+-- Entry in the minimap's addon list, on clients that have one. The TOC names this
+-- function in AddonCompartmentFunc, which is why it has to be a global.
+function RealReminder_OnAddonCompartmentClick(_, mouseButton)
+    if mouseButton == "RightButton" then
+        ns.Test()
+    else
+        ns.ToggleOptions()
+    end
 end

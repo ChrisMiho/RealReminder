@@ -19,6 +19,8 @@ WoW addon for the **Forever** client (Interface 16001). Reminds the player to lo
 - Every new `.lua` file must be added to `RealReminder.toc`, and every new WoW API global to `.luacheckrc`.
 - New settings go in `ns.defaults` in `RealReminder.lua`; `ApplyDefaults` fills them in for existing users.
 - User-visible changes get a line in `CHANGELOG.md` under the next version.
+- The settings menu (`Options.lua`) is drawn from flat colour textures, not Blizzard templates. Anything with a colour must register a painter with `Skin()` so all three themes apply; never hard-code a theme colour in a widget.
+- The CurseForge page text lives in `docs/curseforge.md` and its images in `media/`. Update both when the menu or feature list changes.
 
 # Gotchas
 

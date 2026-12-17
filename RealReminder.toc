@@ -4,6 +4,7 @@
 ## Author: ChrisMiho
 ## Version: @project-version@
 ## IconTexture: 133799
+## AddonCompartmentFunc: RealReminder_OnAddonCompartmentClick
 ## SavedVariables: RealReminderDB
 ## OptionalDeps: LibStub, CallbackHandler-1.0, LibDataBroker-1.1, LibDBIcon-1.0
 

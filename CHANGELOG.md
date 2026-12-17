@@ -6,6 +6,7 @@
 - Simple on/off switches for the on-screen alert, sound, both chat messages and the minimap icon.
 - Moving the alert no longer needs an unlock button: open the menu, press Test alert, and drag it. Reset position puts it back.
 - `/real` and `/reals` open the menu as well as `/rr`.
+- RealReminder now appears under Options > AddOns and in the minimap's addon list.
 
 ## v0.3.0
 

@@ -43,7 +43,6 @@ ApplyDefaults(ns.db, ns.defaults)
 local function Say(msg)
     DEFAULT_CHAT_FRAME:AddMessage(PREFIX .. msg)
 end
-ns.Say = Say
 
 function ns.Version()
     local getMeta = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
@@ -83,7 +82,6 @@ local function RealLink()
     if ok and link then return link end
     return FALLBACK_LINK
 end
-ns.RealLink = RealLink
 
 function ns.RealIconID()
     local info = CurrencyInfo()
@@ -314,11 +312,14 @@ frame:SetScript("OnEvent", function(_, event, ...)
     if event == "ADDON_LOADED" then
         if ... ~= ADDON then return end
         if type(RealReminderDB) ~= "table" then RealReminderDB = {} end
+        RealReminderDB.clickable = nil -- setting removed in v0.4.0
         ApplyDefaults(RealReminderDB, ns.defaults)
         ns.db = RealReminderDB
         ns.ApplySettings()
     elseif event == "PLAYER_LOGIN" then
         if ns.InitMinimap then ns.InitMinimap() end
+        -- A failure here must never stop the addon itself from working
+        if ns.InitGameOptions then pcall(ns.InitGameOptions) end
         Say("loaded. Type /rr for settings.")
     elseif event == "PLAYER_ENTERING_WORLD" then
         lastCount = RealCount() or lastCount

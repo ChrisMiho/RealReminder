@@ -2,6 +2,8 @@
 
 A tiny World of Warcraft addon for the **Forever** client that reminds you to loot your **Tarnished Undermine Reals** after a dungeon boss dies.
 
+![Horde, Alliance and Midnight themes](media/themes.png)
+
 ## What it does
 
 When a boss dies you get:
@@ -14,6 +16,8 @@ And every time you gain Reals, a chat line with your running total.
 
 Click the Reals link (in chat or on the bouncing alert) for the tooltip, or shift-click it to link Reals to other players.
 
+![The on-screen alert in each theme](media/alerts.png)
+
 ## Settings
 
 Type `/rr`, `/real` or `/reals`, or left-click the minimap icon.
@@ -23,7 +27,7 @@ Type `/rr`, `/real` or `/reals`, or left-click the minimap icon.
 - Three themes: Horde, Alliance and Midnight
 - To move the alert, press **Test alert** in the menu and drag it where you want it
 
-`/rr test` or a right-click on the minimap icon fires a test reminder.
+It is also listed under Options > AddOns. `/rr test` or a right-click on the minimap icon fires a test reminder.
 
 ## Install
 

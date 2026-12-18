@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.4.2
+
+- First release on CurseForge. No gameplay changes from v0.4.1.
+
 ## v0.4.1
 
 - New option, **Keep alert up until you loot**: the alert stays on screen until your Reals go up. Right-click it or type `/rr hide` to take it down early. Off by default; Test alert still times out.

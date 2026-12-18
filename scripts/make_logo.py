@@ -1,4 +1,4 @@
-"""Renders the project logo: a green Real coin dropping onto the ground.
+"""Renders the project logo: a Real coin, in the Midnight theme's purple, dropping onto the ground.
 Run from the repo root:  python scripts/make_logo.py
 Writes media/logo.png (400x400, the CurseForge size) and media/logo@2x.png.
 Pillow only. Drawn at 4x and downsampled for clean edges."""
@@ -8,8 +8,10 @@ from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 S = 1600
 C = S // 2
 GROUND = 1310
-MINT, EMERALD, DEEP, DARK = (176, 250, 196), (48, 200, 112), (16, 128, 72), (6, 62, 36)
-CREAM = (240, 255, 244)
+# Built around the Midnight theme accent (0.56, 0.40, 0.96) in RealReminder.lua.
+MINT, EMERALD, DEEP, DARK = (214, 198, 255), (143, 102, 245), (84, 52, 172), (34, 20, 76)
+CREAM = (247, 243, 255)
+BG_EDGE, BG_CENTRE, SHADOW = (6, 4, 13), (32, 22, 60), (3, 2, 8)
 FONT = r"C:\Windows\Fonts\palab.ttf"  # Palatino Linotype Bold
 
 
@@ -38,11 +40,11 @@ def over(img, top, glow=0, times=1):
 
 def background():
     radial = Image.radial_gradient("L").resize((S, S), Image.BICUBIC)
-    return Image.composite(Image.new("RGB", (S, S), (4, 13, 9)), Image.new("RGB", (S, S), (16, 52, 36)), radial).convert("RGBA")
+    return Image.composite(Image.new("RGB", (S, S), BG_EDGE), Image.new("RGB", (S, S), BG_CENTRE), radial).convert("RGBA")
 
 
 def coin(r):
-    """A green coin with a raised rim, beaded ring and embossed R, as an RGBA tile."""
+    """A coin with a raised rim, beaded ring and embossed R, as an RGBA tile."""
     size = r * 2 + 8
     c = size // 2
     tile = Image.new("RGBA", (size, size), (0, 0, 0, 0))
@@ -84,10 +86,10 @@ def coin(r):
 
 
 def place(img, tile, cx, cy):
-    """Paste a tile centred on (cx, cy) with a green halo and a drop shadow."""
+    """Paste a tile centred on (cx, cy) with a coloured halo and a drop shadow."""
     x, y = int(cx - tile.width / 2), int(cy - tile.height / 2)
     alpha = tile.getchannel("A")
-    for colour, strength, offset, blur in ((EMERALD, .55, (0, 0), 50), ((2, 6, 4), .7, (10, 18), 16)):
+    for colour, strength, offset, blur in ((EMERALD, .55, (0, 0), 50), (SHADOW, .7, (10, 18), 16)):
         tint = Image.new("RGBA", tile.size, colour + (0,))
         tint.putalpha(alpha.point(lambda v, s=strength: int(v * s)))
         under = Image.new("RGBA", (S, S), (0, 0, 0, 0))
@@ -123,7 +125,7 @@ img = over(img, ripples, 10)
 
 # shadow on the ground under the coin
 shade, d = layer()
-d.ellipse((C - 270, GROUND + 18, C + 270, GROUND + 18 + 81), fill=(1, 5, 3, 180))
+d.ellipse((C - 270, GROUND + 18, C + 270, GROUND + 18 + 81), fill=SHADOW + (180,))
 img = Image.alpha_composite(img, shade.filter(ImageFilter.GaussianBlur(14)))
 
 img = place(img, coin(350), C, GROUND - 470).convert("RGB")

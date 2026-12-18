@@ -51,7 +51,7 @@ RealReminder is a small addon for WoW Forever that does one job: the moment a bo
 - **A chat reminder** with a clickable Reals link
 - **A running total** in chat every time you gain Reals
 - **No false alarms** when farming: a boss you have already looted today stays quiet until the daily reset
-- **A minimap icon** that shows your Reals on hover
+- **A minimap icon** that shows your Reals and the bosses you've looted today on hover
 
 Shift-click the Reals link, in chat or on the alert itself, to link it to your party. They don't need the addon to see it.
 
@@ -62,7 +62,8 @@ Shift-click the Reals link, in chat or on the alert itself, to link it to your p
 One small menu, no clutter.
 
 - Switch each cue on or off independently
-- Choose how long the alert stays up and how big it is, or keep it up until you loot
+- Choose how long the alert stays up and how big it is, or keep it up until you actually loot
+- Turn off "skip bosses already looted today" if you'd rather be reminded every kill
 - Press **Test alert** and drag the alert wherever you want it
 - Pick a theme: **Horde**, **Alliance** or **Midnight**. It starts on your character's faction.
 
@@ -71,6 +72,16 @@ One small menu, no clutter.
 - Type `/rr`, `/real` or `/reals`
 - Left-click the minimap icon (right-click fires a test alert)
 - Options > AddOns > RealReminder
+
+## Commands
+
+| Command | What it does |
+| --- | --- |
+| `/rr` | Open the settings menu |
+| `/rr test` | Fire a test alert |
+| `/rr today` | List the bosses you've looted today |
+| `/rr reset` | Clear today's looted list |
+| `/rr hide` | Take the alert down early |
 
 ## Good to know
 

@@ -353,11 +353,157 @@ local function MakeThemeCycler(parent, y)
     return row
 end
 
+-- Boss list -----------------------------------------------------------------------
+-- A panel beside the menu listing every boss killed so far and what the addon will
+-- do for it. Left-click a boss to step through learn / muted / always remind;
+-- right-click to forget it. The mouse wheel scrolls.
+
+local ROWS, ROW_HEIGHT = 18, 22
+local bossPanel
+
+-- The label and which theme colour to draw it in
+local function BossStatus(name)
+    local mode = ns.BossMode(name)
+    if mode == "never" then return "Muted", "muted" end
+    if mode == "always" then return "Always remind", "accent" end
+    local learned = ns.LearnedStatus(name)
+    local source = ns.IsBuiltIn(name) and " (list)" or ""
+    if learned == "drops" then return "Drops Reals" .. source, "accent" end
+    if learned == "nodrop" then return "No Reals" .. source, "muted" end
+    return "Learning", "text"
+end
+
+local NEXT_MODE = { learn = "never", never = "always", always = "learn" }
+
+local function BuildBossPanel(parent)
+    local panel = CreateFrame("Frame", nil, parent)
+    panel:SetWidth(WIDTH)
+    panel:SetPoint("TOPLEFT", parent, "TOPRIGHT", 6, 0)
+    panel:SetPoint("BOTTOMLEFT", parent, "BOTTOMRIGHT", 6, 0)
+    panel:EnableMouse(true)
+    panel:EnableMouseWheel(true)
+    panel:Hide()
+
+    local background = panel:CreateTexture(nil, "BACKGROUND")
+    background:SetAllPoints()
+    local setOutline = Outline(panel)
+
+    local title = Label(panel, 15)
+    title:SetPoint("TOPLEFT", PAD + 6, -18)
+    title:SetText("Bosses")
+
+    local help = Label(panel, 10)
+    help:SetPoint("TOPLEFT", PAD + 6, -38)
+    help:SetText("Left-click: learn / mute / always.  Right-click: forget.")
+
+    Divider(panel, -54)
+
+    local empty = Label(panel, 11)
+    empty:SetPoint("TOPLEFT", PAD + 8, -70)
+    empty:SetWidth(INNER - 16)
+    empty:SetJustifyH("LEFT")
+    empty:SetText("No bosses yet. Every boss you kill shows up here.")
+
+    local pageText = Label(panel, 10)
+    pageText:SetPoint("BOTTOM", 0, 11)
+
+    local offset = 0
+    local rows = {}
+
+    local function Refresh()
+        local theme = ns.GetTheme()
+        local names = ns.BossList()
+        local maxOffset = math.max(#names - ROWS, 0)
+        offset = math.min(math.max(offset, 0), maxOffset)
+        empty:SetShown(#names == 0)
+        for index, row in ipairs(rows) do
+            local name = names[offset + index]
+            row.boss = name
+            if name then
+                local label, colourKey = BossStatus(name)
+                local colour = theme[colourKey]
+                row.name:SetText(name)
+                row.name:SetTextColor(theme.text[1], theme.text[2], theme.text[3])
+                row.status:SetText(label)
+                row.status:SetTextColor(colour[1], colour[2], colour[3])
+                row:Show()
+            else
+                row:Hide()
+            end
+        end
+        if #names > ROWS then
+            pageText:SetText(("%d-%d of %d  |  scroll for more"):format(
+                offset + 1, math.min(offset + ROWS, #names), #names))
+        else
+            pageText:SetText("")
+        end
+    end
+
+    for index = 1, ROWS do
+        local row = CreateFrame("Button", nil, panel)
+        row:SetSize(INNER, ROW_HEIGHT)
+        row:SetPoint("TOPLEFT", PAD, -62 - (index - 1) * ROW_HEIGHT)
+        row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+
+        local hover = row:CreateTexture(nil, "BACKGROUND")
+        hover:SetAllPoints()
+        hover:SetColorTexture(1, 1, 1, 0.05)
+        hover:Hide()
+        row:SetScript("OnEnter", function() hover:Show() end)
+        row:SetScript("OnLeave", function() hover:Hide() end)
+
+        row.status = Label(row, 11)
+        row.status:SetPoint("RIGHT", -8, 0)
+        row.status:SetJustifyH("RIGHT")
+
+        row.name = Label(row, 12)
+        row.name:SetPoint("LEFT", 8, 0)
+        row.name:SetPoint("RIGHT", row.status, "LEFT", -8, 0)
+        row.name:SetJustifyH("LEFT")
+        if row.name.SetWordWrap then row.name:SetWordWrap(false) end
+
+        row:SetScript("OnClick", function(self, mouseButton)
+            if not self.boss then return end
+            if mouseButton == "RightButton" then
+                ns.ForgetBoss(self.boss)
+            else
+                ns.SetBossMode(self.boss, NEXT_MODE[ns.BossMode(self.boss)])
+            end
+            Click()
+            Refresh()
+        end)
+        rows[index] = row
+    end
+
+    panel:SetScript("OnMouseWheel", function(_, delta)
+        offset = offset - delta * 3
+        Refresh()
+    end)
+    panel:SetScript("OnShow", Refresh)
+
+    Skin(function(theme)
+        Colour(background, theme.bg)
+        setOutline(theme.border)
+        title:SetTextColor(theme.text[1], theme.text[2], theme.text[3])
+        help:SetTextColor(theme.muted[1], theme.muted[2], theme.muted[3])
+        empty:SetTextColor(theme.muted[1], theme.muted[2], theme.muted[3])
+        pageText:SetTextColor(theme.muted[1], theme.muted[2], theme.muted[3])
+        if panel:IsShown() then Refresh() end
+    end)
+
+    panel.Refresh = Refresh
+    return panel
+end
+
+function ns.RefreshBossList()
+    if bossPanel and bossPanel:IsShown() then bossPanel.Refresh() end
+end
+
 local function BuildOptions()
     local db = ns.db
 
     local frame = CreateFrame("Frame", "RealReminderOptions", UIParent)
-    frame:SetSize(WIDTH, 490)
+    frame:SetSize(WIDTH, 550)
     frame:SetPoint("CENTER")
     frame:SetFrameStrata("DIALOG")
     frame:EnableMouse(true)
@@ -431,14 +577,15 @@ local function BuildOptions()
     MakeToggle(frame, "Chat reminder on boss kill", -134, Setting("chat"))
     MakeToggle(frame, "Chat message when you gain Reals", -160, Setting("pickup"))
     MakeToggle(frame, "Skip bosses already looted today", -186, Setting("skipLooted"))
-    MakeToggle(frame, "Keep alert up until you loot", -212,
+    MakeToggle(frame, "Only bosses that drop Reals", -212, Setting("onlyDroppers"))
+    MakeToggle(frame, "Keep alert up until you loot", -238,
         function() return db.untilLooted end,
         function(value)
             db.untilLooted = value
             ns.ApplySettings()
             ns.ApplyTheme() -- greys the duration slider in or out
         end)
-    local minimapToggle = MakeToggle(frame, "Minimap icon", -238,
+    local minimapToggle = MakeToggle(frame, "Minimap icon", -264,
         function() return not db.minimap.hide end,
         SetMinimapShown)
     if not ns.HasMinimap() then
@@ -446,35 +593,42 @@ local function BuildOptions()
         minimapToggle:SetAlpha(0.4)
     end
 
-    Divider(frame, -272)
+    Divider(frame, -298)
 
     -- Look
-    SectionTitle(frame, "LOOK", -284)
+    SectionTitle(frame, "LOOK", -310)
 
-    MakeSlider(frame, "Alert duration (seconds)", -302, 2, 15,
+    MakeSlider(frame, "Alert duration (seconds)", -328, 2, 15,
         function() return db.duration end,
         function(value) db.duration = value end,
         function() return db.untilLooted end)
-    MakeSlider(frame, "Alert text size", -344, 16, 60,
+    MakeSlider(frame, "Alert text size", -370, 16, 60,
         function() return db.fontSize end,
         function(value)
             db.fontSize = value
             ns.ApplySettings()
         end)
 
-    MakeThemeCycler(frame, -386)
+    MakeThemeCycler(frame, -412)
 
-    Divider(frame, -422)
+    Divider(frame, -448)
 
     -- Footer
     local resetWidth = 104
     local test = MakeButton(frame, "Test alert", ns.Test)
-    test:SetPoint("TOPLEFT", PAD, -434)
-    test:SetPoint("TOPRIGHT", -(PAD + resetWidth + 7), -434)
+    test:SetPoint("TOPLEFT", PAD, -460)
+    test:SetPoint("TOPRIGHT", -(PAD + resetWidth + 7), -460)
 
     local reset = MakeButton(frame, "Reset position", ns.ResetPosition, true)
     reset:SetWidth(resetWidth)
-    reset:SetPoint("TOPRIGHT", -PAD, -434)
+    reset:SetPoint("TOPRIGHT", -PAD, -460)
+
+    bossPanel = BuildBossPanel(frame)
+    local bosses = MakeButton(frame, "Boss list", function()
+        bossPanel:SetShown(not bossPanel:IsShown())
+    end, true)
+    bosses:SetPoint("TOPLEFT", PAD, -494)
+    bosses:SetPoint("TOPRIGHT", -PAD, -494)
 
     local hintText = Label(frame, 10)
     hintText:SetPoint("BOTTOM", 0, 11)

@@ -19,6 +19,8 @@ ns.defaults = {
     chat = true,       -- chat line on boss kill
     pickup = true,     -- chat line when Reals are gained
     skipLooted = true, -- stay quiet for bosses already looted today
+    onlyDroppers = true, -- stay quiet for bosses learned not to drop Reals
+    bosses = {},       -- what we know about each boss, see "Which bosses drop Reals"
     untilLooted = false, -- keep the alert up until your Reals go up
     debug = false,     -- print boss-kill and Reals events to chat (/rr debug)
     duration = 6,      -- seconds the alert stays up
@@ -347,35 +349,181 @@ local function Debug(label, ...)
     Say("|cff999999debug " .. label .. ": " .. table.concat(parts, ", ") .. "|r")
 end
 
-local lastReminder = 0
+-- Which bosses drop Reals ---------------------------------------------------------
+-- Not every boss drops a Real. Bosses.lua holds a built-in list taken from the
+-- ForeverDungeonJournal addon's data; on top of that the addon learns from play:
+-- a Real gain credited to a kill marks that boss as a dropper for good; a kill with no
+-- Real before the next boss kill is a miss. After MISS_LIMIT misses and never a Real,
+-- the boss goes quiet. The player can override any boss to always or never remind.
+-- Stored account-wide in RealReminderDB.bosses as { [bossName] = record }, where a
+-- record is { kills, drops, misses, mode } and mode is nil (learn), "always" or "never".
+
+local MISS_LIMIT = 2
+
+-- The built-in lists (Bosses.lua) use the dungeon journal's names, which are not always
+-- the name the client gives on a kill. Kill names seen in game -> built-in name:
+local ALIASES = {
+    ["Ras Frostwhisperer"] = "Ras Frostwhisper",
+}
+
+-- "drops", "nodrop" or nil (not in the built-in lists)
+local builtIn
+local function BuiltInStatus(name)
+    if not builtIn then
+        builtIn = {}
+        for boss in pairs(ns.NO_REAL_BOSSES or {}) do builtIn[boss:lower()] = "nodrop" end
+        for boss in pairs(ns.REAL_BOSSES or {}) do builtIn[boss:lower()] = "drops" end
+    end
+    local key = (ALIASES[name] or name):lower()
+    if builtIn[key] then return builtIn[key] end
+    -- The game sometimes drops a title the journal keeps: "Kirtonos" for "Kirtonos the Herald"
+    for boss, status in pairs(builtIn) do
+        if boss:sub(1, #key + 1) == key .. " " then return status end
+    end
+end
+
+local function BossRecord(name)
+    local record = ns.db.bosses[name]
+    if type(record) ~= "table" then
+        record = { kills = 0, drops = 0, misses = 0 }
+        ns.db.bosses[name] = record
+    end
+    return record
+end
+
+-- What has been learned about a boss, ignoring the player's override:
+-- "drops", "nodrop" or "learning"
+-- A Real actually seen from a boss beats the built-in list, and the built-in list
+-- beats misses (a miss may only mean the player forgot to loot).
+function ns.LearnedStatus(name)
+    local record = ns.db.bosses[name]
+    if type(record) == "table" and (record.drops or 0) > 0 then return "drops" end
+    local builtInStatus = BuiltInStatus(name)
+    if builtInStatus then return builtInStatus end
+    if type(record) == "table" and (record.misses or 0) >= MISS_LIMIT then return "nodrop" end
+    return "learning"
+end
+
+-- True when the boss's status comes from the built-in list rather than from play
+function ns.IsBuiltIn(name)
+    local record = ns.db.bosses[name]
+    if type(record) == "table" and (record.drops or 0) > 0 then return false end
+    return BuiltInStatus(name) ~= nil
+end
+
+-- The player's override: "learn", "always" or "never"
+function ns.BossMode(name)
+    local record = ns.db.bosses[name]
+    return type(record) == "table" and record.mode or "learn"
+end
+
+function ns.SetBossMode(name, mode)
+    BossRecord(name).mode = (mode == "always" or mode == "never") and mode or nil
+end
+
+-- Wipes everything learned about a boss, override included
+function ns.ForgetBoss(name)
+    ns.db.bosses[name] = nil
+end
+
+-- Every boss killed so far, sorted by name
+function ns.BossList()
+    local names = {}
+    for name in pairs(ns.db.bosses) do names[#names + 1] = name end
+    table.sort(names)
+    return names
+end
+
+-- Finds a boss by name, ignoring case: one killed so far, else one from the built-in lists
+function ns.FindBoss(query)
+    query = query:lower()
+    for name in pairs(ns.db.bosses) do
+        if name:lower() == query then return name end
+    end
+    for _, list in ipairs({ ns.REAL_BOSSES or {}, ns.NO_REAL_BOSSES or {} }) do
+        for name in pairs(list) do
+            if name:lower() == query then return name end
+        end
+    end
+end
+
+local function WantsReminder(name)
+    local mode = ns.BossMode(name)
+    if mode == "always" then return true end
+    if mode == "never" then return false end
+    if not ns.db.onlyDroppers then return true end
+    return ns.LearnedStatus(name) ~= "nodrop"
+end
+
+-- The last boss killed is waiting for its Real; none came, so count a miss
+local function MissPending(reason)
+    if not pendingBoss then return end
+    local record = BossRecord(pendingBoss)
+    record.misses = (record.misses or 0) + 1
+    Debug("miss", pendingBoss, reason, "misses: " .. record.misses)
+    pendingBoss, pendingAt = nil, nil
+end
+
+-- Bosses looted on this character before learning existed are droppers
+local function LearnFromLootedToday()
+    for name in pairs(LootedToday()) do
+        local record = BossRecord(name)
+        if (record.drops or 0) < 1 then record.drops = 1 end
+    end
+end
+
+-- Reminding ----------------------------------------------------------------------
 
 local function Remind(bossName, isTest)
-    -- ENCOUNTER_END and BOSS_KILL can both fire for the same kill
-    local now = GetTime()
-    if now - lastReminder < 5 then
-        Debug("skipped", bossName, "already reminded in the last 5s")
-        return
-    end
-    lastReminder = now
-
-    local named = bossName and bossName ~= ""
-    if not isTest and named then
-        if ns.db.skipLooted and LootedToday()[bossName] then
-            Debug("skipped", bossName, "already looted today")
-            return
-        end
-        pendingBoss, pendingAt = bossName, now
-    end
-
     if ns.db.chat then
-        local who = named and bossName or "Boss"
+        local who = (bossName and bossName ~= "") and bossName or "Boss"
         Say("|cff00ff00" .. who .. " is dead - loot your|r " .. RealLink() .. "|cff00ff00!|r")
     end
     ShowAlert(isTest)
 end
 
+local lastKillAt = 0
+ns.lastBoss = nil -- the most recent named boss, for /rr mute with no name
+
+local function OnBossKill(bossName)
+    -- ENCOUNTER_END and BOSS_KILL can both fire for the same kill
+    local now = GetTime()
+    if now - lastKillAt < 5 then
+        Debug("skipped", bossName, "same kill reported twice")
+        return
+    end
+    lastKillAt = now
+
+    if not bossName or bossName == "" then
+        Remind(nil)
+        return
+    end
+    ns.lastBoss = bossName
+    local record = BossRecord(bossName)
+    record.kills = (record.kills or 0) + 1
+
+    -- Its Real is already looted today, so this kill can't drop one: nothing to learn,
+    -- and the boss killed before it may still be waiting for its Real
+    if LootedToday()[bossName] then
+        if ns.db.skipLooted then
+            Debug("skipped", bossName, "already looted today")
+        else
+            Remind(bossName)
+        end
+        return
+    end
+
+    MissPending("no Real before the next boss died")
+    pendingBoss, pendingAt = bossName, now
+
+    if not WantsReminder(bossName) then
+        Debug("skipped", bossName, ns.BossMode(bossName) == "never" and "muted" or "does not drop Reals")
+        return
+    end
+    Remind(bossName)
+end
+
 function ns.Test()
-    lastReminder = 0
     Remind("Test Boss", true)
 end
 
@@ -389,9 +537,13 @@ local function CheckCount()
     if lastCount and count > lastCount then
         if pendingBoss and GetTime() - pendingAt <= CREDIT_WINDOW then
             LootedToday()[pendingBoss] = true
-            Debug("credited", pendingBoss, "marked as looted today")
+            local record = BossRecord(pendingBoss)
+            record.drops = (record.drops or 0) + 1
+            Debug("credited", pendingBoss, "marked as looted today and as a Real dropper")
+            pendingBoss, pendingAt = nil, nil
+        else
+            MissPending("Real came too long after the kill")
         end
-        pendingBoss, pendingAt = nil, nil
         ns.DismissAlert()
 
         if ns.db.pickup then
@@ -429,6 +581,7 @@ frame:SetScript("OnEvent", function(_, event, ...)
         ns.db = RealReminderDB
         if type(RealReminderCharDB) ~= "table" then RealReminderCharDB = {} end
         charDB = RealReminderCharDB
+        LearnFromLootedToday()
         ns.ApplySettings()
     elseif event == "PLAYER_LOGIN" then
         if ns.InitMinimap then ns.InitMinimap() end
@@ -448,11 +601,11 @@ frame:SetScript("OnEvent", function(_, event, ...)
     elseif event == "ENCOUNTER_END" then
         local _, encounterName, _, _, success = ...
         if success == 1 or success == true then
-            Remind(encounterName)
+            OnBossKill(encounterName)
         end
     elseif event == "BOSS_KILL" then
         local _, encounterName = ...
-        Remind(encounterName)
+        OnBossKill(encounterName)
     end
 end)
 
@@ -460,8 +613,36 @@ SLASH_REALREMINDER1 = "/rr"
 SLASH_REALREMINDER2 = "/real"
 SLASH_REALREMINDER3 = "/reals"
 SLASH_REALREMINDER4 = "/realreminder"
-SlashCmdList["REALREMINDER"] = function(msg)
-    msg = (msg or ""):lower():match("^%s*(.-)%s*$")
+local STATUS_TEXT = {
+    drops = "|cff00ff00drops Reals|r",
+    nodrop = "|cff999999no Reals|r",
+    learning = "|cffffd100learning|r",
+}
+
+function ns.BossStatusText(name)
+    local mode = ns.BossMode(name)
+    if mode == "always" then return "|cff00ff00always remind|r" end
+    if mode == "never" then return "|cffff6060muted|r" end
+    return STATUS_TEXT[ns.LearnedStatus(name)]
+end
+
+-- /rr mute|unmute|learn [boss]: with no name, acts on the last boss killed
+local function SetModeCommand(mode, query)
+    local name = query ~= "" and ns.FindBoss(query) or (query == "" and ns.lastBoss)
+    if not name then
+        Say(query == "" and "No boss killed yet this session. Type the boss's name after the command."
+            or ("No boss called \"" .. query .. "\" yet. Type /rr bosses to see the list."))
+        return
+    end
+    ns.SetBossMode(name, mode)
+    Say(name .. ": " .. ns.BossStatusText(name))
+    if ns.RefreshBossList then ns.RefreshBossList() end
+end
+
+SlashCmdList["REALREMINDER"] = function(input)
+    input = (input or ""):match("^%s*(.-)%s*$")
+    local command, rest = input:match("^(%S*)%s*(.-)$")
+    local msg = command:lower()
     if msg == "test" then
         ns.Test()
     elseif msg == "" or msg == "config" or msg == "options" then
@@ -478,6 +659,19 @@ SlashCmdList["REALREMINDER"] = function(msg)
         Say("Today's looted list cleared. Every boss will remind you again.")
     elseif msg == "hide" then
         ns.DismissAlert()
+    elseif msg == "mute" then
+        SetModeCommand("never", rest)
+    elseif msg == "unmute" then
+        SetModeCommand("always", rest)
+    elseif msg == "learn" then
+        SetModeCommand("learn", rest)
+    elseif msg == "bosses" then
+        local names = ns.BossList()
+        if #names == 0 then
+            Say("No bosses killed yet.")
+        else
+            for _, name in ipairs(names) do Say(name .. ": " .. ns.BossStatusText(name)) end
+        end
     elseif msg == "debug" then
         ns.db.debug = not ns.db.debug
         Say("Debug " .. (ns.db.debug and "on: boss-kill and Reals events will be printed to chat." or "off."))
@@ -487,6 +681,10 @@ SlashCmdList["REALREMINDER"] = function(msg)
         Say("/rr today - list the bosses you have looted a Real from today")
         Say("/rr reset - clear that list")
         Say("/rr hide - take down an alert that is waiting for you to loot")
+        Say("/rr bosses - list the bosses you have killed and whether they drop Reals")
+        Say("/rr mute [boss] - never remind for a boss (no name: the last boss killed)")
+        Say("/rr unmute [boss] - always remind for a boss")
+        Say("/rr learn [boss] - back to deciding by the built-in list and what it learned")
         Say("/rr debug - print boss-kill and Reals events to chat")
     end
 end

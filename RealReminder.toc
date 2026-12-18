@@ -3,6 +3,7 @@
 ## Notes: Reminds you to pick up your Reals after a dungeon boss dies.
 ## Author: ChrisMiho
 ## Version: @project-version@
+## X-Curse-Project-ID: 1884509
 ## IconTexture: 133799
 ## AddonCompartmentFunc: RealReminder_OnAddonCompartmentClick
 ## SavedVariables: RealReminderDB

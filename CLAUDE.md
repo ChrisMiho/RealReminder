@@ -27,6 +27,8 @@ WoW addon for the **Forever** client (Interface 16001). Reminds the player to lo
 - Forever's API is not documented anywhere reliable. Before using an API or frame template, grep the installed addons in the AddOns folder for a working example, and guard anything unverified (`pcall`, or `if X then`).
 - Registering an unknown event throws, which is why events are registered through `pcall`.
 - Looted-today tracking assumes each boss gives its Real once per daily reset, per character, and credits a Real gain to the most recent boss kill. This came from the user's play experience, not from documentation.
+- `Bosses.lua` is generated: `luajit scripts/gen_bosses.lua "<AddOns>/ForeverDungeonJournal"`. Never edit it by hand. The journal's boss names don't always match the kill event's name ("Kirtonos the Herald" vs "Kirtonos"; "Ras Frostwhisper" vs "Ras Frostwhisperer"). Prefix matching covers dropped titles; add anything else to `ALIASES` in `RealReminder.lua`.
+- Boss learning: a Real gain credited to a kill makes that boss a dropper; a kill with no Real before the next boss kill is a miss, and 2 misses with no Real ever make it quiet. A Real seen in play beats the built-in list, and the built-in list beats misses.
 - Reals are a **currency** (ID 3469), not an item. Item 226404 is a leftover fallback and does not produce a link.
 - `Libs/` is gitignored. The release packager downloads it from `.pkgmeta`; `install.ps1` borrows copies from other installed addons. The minimap code must keep working when the libs are absent.
 - `## Version: @project-version@` in the TOC is filled in by the packager. Never hand-edit a version number; the git tag is the version.

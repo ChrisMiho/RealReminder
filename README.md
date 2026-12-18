@@ -14,6 +14,8 @@ When a boss dies you get:
 
 And every time you gain Reals, a chat line with your running total.
 
+Only bosses that drop Reals remind you. A built-in list (from ForeverDungeonJournal's boss data) covers Forever's dungeons, and bosses not on it are learned as you play: a boss that gives you a Real is marked as a dropper, and one that gives none twice goes quiet. `/rr bosses` lists what it knows; `/rr mute` and `/rr unmute` (no name: the last boss killed) override any boss, and so does the Boss list in the settings menu.
+
 Once you have looted a Real from a boss, that boss stays quiet until the daily reset, so farming the same boss does not spam you. `/rr today` lists the bosses looted today and `/rr reset` clears the list.
 
 Click the Reals link (in chat or on the bouncing alert) for the tooltip, or shift-click it to link Reals to other players.

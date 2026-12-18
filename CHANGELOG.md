@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.5.0
+
+- Only bosses that drop Reals remind you. A built-in list covers Forever's dungeons, so Maraudon, Zul'Farrak, Uldaman and other lower dungeons stay quiet. Thanks to ForeverDungeonJournal, whose boss data the list comes from.
+- Bosses that aren't on the list are learned as you play. A boss that gives you a Real is marked as a dropper. A boss that gives none twice in a row goes quiet.
+- New **Boss list** in the settings menu: every boss you've killed and what the addon will do for it. Left-click a boss to mute it, set it to always remind, or put it back to the list's choice; right-click to forget it.
+- New commands: `/rr bosses`, `/rr mute [boss]`, `/rr unmute [boss]` and `/rr learn [boss]`. With no name they act on the last boss you killed.
+- New option, **Only bosses that drop Reals** (on by default). Turn it off to be reminded on every boss again; muted bosses stay muted.
+
 ## v0.4.2
 
 - First release on CurseForge. No gameplay changes from v0.4.1.

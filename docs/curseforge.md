@@ -62,7 +62,7 @@ Shift-click the Reals link, in chat or on the alert itself, to link it to your p
 One small menu, no clutter.
 
 - Switch each cue on or off independently
-- Choose how long the alert stays up and how big it is
+- Choose how long the alert stays up and how big it is, or keep it up until you loot
 - Press **Test alert** and drag the alert wherever you want it
 - Pick a theme: **Horde**, **Alliance** or **Midnight**. It starts on your character's faction.
 

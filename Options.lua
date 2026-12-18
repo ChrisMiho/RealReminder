@@ -186,7 +186,8 @@ local function MakeToggle(parent, label, y, get, set)
     return row
 end
 
-local function MakeSlider(parent, label, y, minValue, maxValue, get, set)
+-- isDisabled, if given, greys the slider out and locks it whenever it returns true
+local function MakeSlider(parent, label, y, minValue, maxValue, get, set, isDisabled)
     local holder = CreateFrame("Frame", nil, parent)
     holder:SetSize(INNER, 36)
     holder:SetPoint("TOPLEFT", PAD, y)
@@ -237,6 +238,9 @@ local function MakeSlider(parent, label, y, minValue, maxValue, get, set)
         value:SetTextColor(theme.muted[1], theme.muted[2], theme.muted[3])
         value:SetText(get())
         slider:SetValue(get())
+        local disabled = isDisabled and isDisabled() or false
+        slider:EnableMouse(not disabled)
+        holder:SetAlpha(disabled and 0.4 or 1)
     end)
     return holder
 end
@@ -353,7 +357,7 @@ local function BuildOptions()
     local db = ns.db
 
     local frame = CreateFrame("Frame", "RealReminderOptions", UIParent)
-    frame:SetSize(WIDTH, 464)
+    frame:SetSize(WIDTH, 490)
     frame:SetPoint("CENTER")
     frame:SetFrameStrata("DIALOG")
     frame:EnableMouse(true)
@@ -427,7 +431,14 @@ local function BuildOptions()
     MakeToggle(frame, "Chat reminder on boss kill", -134, Setting("chat"))
     MakeToggle(frame, "Chat message when you gain Reals", -160, Setting("pickup"))
     MakeToggle(frame, "Skip bosses already looted today", -186, Setting("skipLooted"))
-    local minimapToggle = MakeToggle(frame, "Minimap icon", -212,
+    MakeToggle(frame, "Keep alert up until you loot", -212,
+        function() return db.untilLooted end,
+        function(value)
+            db.untilLooted = value
+            ns.ApplySettings()
+            ns.ApplyTheme() -- greys the duration slider in or out
+        end)
+    local minimapToggle = MakeToggle(frame, "Minimap icon", -238,
         function() return not db.minimap.hide end,
         SetMinimapShown)
     if not ns.HasMinimap() then
@@ -435,34 +446,35 @@ local function BuildOptions()
         minimapToggle:SetAlpha(0.4)
     end
 
-    Divider(frame, -246)
+    Divider(frame, -272)
 
     -- Look
-    SectionTitle(frame, "LOOK", -258)
+    SectionTitle(frame, "LOOK", -284)
 
-    MakeSlider(frame, "Alert duration (seconds)", -276, 2, 15,
+    MakeSlider(frame, "Alert duration (seconds)", -302, 2, 15,
         function() return db.duration end,
-        function(value) db.duration = value end)
-    MakeSlider(frame, "Alert text size", -318, 16, 60,
+        function(value) db.duration = value end,
+        function() return db.untilLooted end)
+    MakeSlider(frame, "Alert text size", -344, 16, 60,
         function() return db.fontSize end,
         function(value)
             db.fontSize = value
             ns.ApplySettings()
         end)
 
-    MakeThemeCycler(frame, -360)
+    MakeThemeCycler(frame, -386)
 
-    Divider(frame, -396)
+    Divider(frame, -422)
 
     -- Footer
     local resetWidth = 104
     local test = MakeButton(frame, "Test alert", ns.Test)
-    test:SetPoint("TOPLEFT", PAD, -408)
-    test:SetPoint("TOPRIGHT", -(PAD + resetWidth + 7), -408)
+    test:SetPoint("TOPLEFT", PAD, -434)
+    test:SetPoint("TOPRIGHT", -(PAD + resetWidth + 7), -434)
 
     local reset = MakeButton(frame, "Reset position", ns.ResetPosition, true)
     reset:SetWidth(resetWidth)
-    reset:SetPoint("TOPRIGHT", -PAD, -408)
+    reset:SetPoint("TOPRIGHT", -PAD, -434)
 
     local hintText = Label(frame, 10)
     hintText:SetPoint("BOTTOM", 0, 11)

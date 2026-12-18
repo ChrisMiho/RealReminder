@@ -25,7 +25,7 @@ Click the Reals link (in chat or on the bouncing alert) for the tooltip, or shif
 Type `/rr`, `/real` or `/reals`, or left-click the minimap icon.
 
 - On/off switches for the on-screen alert, the sound, each chat message and the minimap icon
-- Alert duration and text size
+- Alert duration and text size, or keep the alert up until you loot (right-click it or `/rr hide` to take it down)
 - Three themes: Horde, Alliance and Midnight
 - To move the alert, press **Test alert** in the menu and drag it where you want it
 

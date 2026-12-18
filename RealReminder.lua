@@ -19,6 +19,8 @@ ns.defaults = {
     chat = true,       -- chat line on boss kill
     pickup = true,     -- chat line when Reals are gained
     skipLooted = true, -- stay quiet for bosses already looted today
+    untilLooted = false, -- keep the alert up until your Reals go up
+    debug = false,     -- print boss-kill and Reals events to chat (/rr debug)
     duration = 6,      -- seconds the alert stays up
     fontSize = 32,
     pos = { x = 0, y = 220 }, -- offset from screen centre
@@ -169,6 +171,9 @@ hint:Hide()
 -- While the settings menu is open the alert is a preview: it stays up and can be dragged
 local previewing = false
 local elapsed = 0
+-- A boss-kill alert shown with "until looted" on: ignores the duration and stays up
+-- until Reals are gained, the alert is right-clicked or /rr hide is typed
+local sticky = false
 
 alert:SetScript("OnUpdate", function(self, dt)
     elapsed = elapsed + dt
@@ -176,7 +181,7 @@ alert:SetScript("OnUpdate", function(self, dt)
     local y = math.abs(math.sin(elapsed * BOUNCE_SPEED)) * BOUNCE_HEIGHT
     text:SetPoint("CENTER", self, "CENTER", 0, y)
 
-    if previewing then
+    if previewing or sticky then
         self:SetAlpha(1)
         return
     end
@@ -207,6 +212,10 @@ button:RegisterForDrag("LeftButton")
 button:SetPoint("TOPLEFT", text, "TOPLEFT", 0, 0)
 button:SetPoint("BOTTOMRIGHT", text, "BOTTOMRIGHT", 0, 0)
 button:SetScript("OnClick", function(_, mouseButton)
+    if mouseButton == "RightButton" and sticky then
+        ns.DismissAlert()
+        return
+    end
     if not currentLink or not currentLink:find("|H", 1, true) then return end
     if IsModifiedClick and IsModifiedClick("CHATLINK") then
         if not (ChatEdit_InsertLink and ChatEdit_InsertLink(currentLink)) and ChatFrame_OpenChat then
@@ -234,10 +243,22 @@ function ns.ApplySettings()
     text:SetFont(STANDARD_TEXT_FONT, db.fontSize, "THICKOUTLINE")
     local color = ns.GetTheme().alert
     text:SetTextColor(color[1], color[2], color[3])
-    if not db.alert then alert:Hide() end
+    if not db.alert then
+        sticky = false
+        alert:Hide()
+    end
+    -- Switching "until looted" off lets a waiting alert time out as usual
+    if not db.untilLooted then sticky = false end
 end
 
-local function ShowAlert()
+-- Takes down a waiting "until looted" alert; a timed alert is left to time out
+function ns.DismissAlert()
+    if not sticky then return end
+    sticky = false
+    if not previewing then alert:Hide() end
+end
+
+local function ShowAlert(isTest)
     local db = ns.db
     if db.sound then pcall(PlaySound, 8959) end -- raid warning sound
     if not db.alert then return end
@@ -245,6 +266,8 @@ local function ShowAlert()
     currentLink = RealLink()
     text:SetText("|T" .. ns.RealIconID() .. ":0|t Loot your " .. currentLink .. "!")
     elapsed = 0
+    -- Test alerts always time out, so the test button never leaves one stuck on screen
+    sticky = db.untilLooted and not isTest or false
     alert:SetAlpha(1)
     alert:Show()
 end
@@ -252,7 +275,7 @@ end
 function ns.SetPreview(enable)
     previewing = enable and true or false
     hint:SetShown(previewing)
-    if not previewing then alert:Hide() end
+    if not previewing and not sticky then alert:Hide() end
 end
 
 function ns.ResetPosition()
@@ -316,17 +339,31 @@ end
 
 -- Boss kill detection ----------------------------------------------------------
 
+-- With /rr debug on, prints an event and its arguments so we can see what the client sends
+local function Debug(label, ...)
+    if not ns.db.debug then return end
+    local parts = {}
+    for i = 1, select("#", ...) do parts[i] = tostring((select(i, ...))) end
+    Say("|cff999999debug " .. label .. ": " .. table.concat(parts, ", ") .. "|r")
+end
+
 local lastReminder = 0
 
 local function Remind(bossName, isTest)
     -- ENCOUNTER_END and BOSS_KILL can both fire for the same kill
     local now = GetTime()
-    if now - lastReminder < 5 then return end
+    if now - lastReminder < 5 then
+        Debug("skipped", bossName, "already reminded in the last 5s")
+        return
+    end
     lastReminder = now
 
     local named = bossName and bossName ~= ""
     if not isTest and named then
-        if ns.db.skipLooted and LootedToday()[bossName] then return end
+        if ns.db.skipLooted and LootedToday()[bossName] then
+            Debug("skipped", bossName, "already looted today")
+            return
+        end
         pendingBoss, pendingAt = bossName, now
     end
 
@@ -334,7 +371,7 @@ local function Remind(bossName, isTest)
         local who = named and bossName or "Boss"
         Say("|cff00ff00" .. who .. " is dead - loot your|r " .. RealLink() .. "|cff00ff00!|r")
     end
-    ShowAlert()
+    ShowAlert(isTest)
 end
 
 function ns.Test()
@@ -352,8 +389,10 @@ local function CheckCount()
     if lastCount and count > lastCount then
         if pendingBoss and GetTime() - pendingAt <= CREDIT_WINDOW then
             LootedToday()[pendingBoss] = true
+            Debug("credited", pendingBoss, "marked as looted today")
         end
         pendingBoss, pendingAt = nil, nil
+        ns.DismissAlert()
 
         if ns.db.pickup then
             local gained = count - lastCount
@@ -370,12 +409,18 @@ local frame = CreateFrame("Frame")
 -- Registering an event the client doesn't know throws, so guard each one
 for _, event in ipairs({
     "ADDON_LOADED", "PLAYER_LOGIN", "PLAYER_ENTERING_WORLD",
-    "CURRENCY_DISPLAY_UPDATE", "ENCOUNTER_END", "BOSS_KILL",
+    "CURRENCY_DISPLAY_UPDATE", "ENCOUNTER_START", "ENCOUNTER_END", "BOSS_KILL",
 }) do
     pcall(frame.RegisterEvent, frame, event)
 end
 
 frame:SetScript("OnEvent", function(_, event, ...)
+    if event == "ENCOUNTER_START" or event == "ENCOUNTER_END" or event == "BOSS_KILL" then
+        Debug(event, ...)
+    elseif event == "CURRENCY_DISPLAY_UPDATE" then
+        local currencyID = ...
+        if currencyID == nil or currencyID == REAL_CURRENCY_ID then Debug(event, ...) end
+    end
     if event == "ADDON_LOADED" then
         if ... ~= ADDON then return end
         if type(RealReminderDB) ~= "table" then RealReminderDB = {} end
@@ -431,10 +476,17 @@ SlashCmdList["REALREMINDER"] = function(msg)
     elseif msg == "reset" then
         ns.ClearLootedToday()
         Say("Today's looted list cleared. Every boss will remind you again.")
+    elseif msg == "hide" then
+        ns.DismissAlert()
+    elseif msg == "debug" then
+        ns.db.debug = not ns.db.debug
+        Say("Debug " .. (ns.db.debug and "on: boss-kill and Reals events will be printed to chat." or "off."))
     else
         Say("/rr, /real or /reals - open settings")
         Say("/rr test - fire a test reminder")
         Say("/rr today - list the bosses you have looted a Real from today")
         Say("/rr reset - clear that list")
+        Say("/rr hide - take down an alert that is waiting for you to loot")
+        Say("/rr debug - print boss-kill and Reals events to chat")
     end
 end

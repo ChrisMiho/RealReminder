@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.4.1
+
+- New option, **Keep alert up until you loot**: the alert stays on screen until your Reals go up. Right-click it or type `/rr hide` to take it down early. Off by default; Test alert still times out.
+- `/rr debug` prints every boss-kill and Reals event to chat, to track down kills that give no reminder.
+
 ## v0.4.0
 
 - No more false alarms when farming: once you have looted a Real from a boss, that boss stays quiet until the daily reset. Tracked per character; hover the minimap icon or type `/rr today` to see the list, `/rr reset` to clear it.

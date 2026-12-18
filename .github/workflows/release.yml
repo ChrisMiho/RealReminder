@@ -3,9 +3,14 @@ name: Release
 # Pushing a tag like v0.3.0 builds the addon zip, creates the GitHub release and,
 # once CF_API_KEY and the TOC's X-Curse-Project-ID are set, uploads it to CurseForge.
 # Tags containing "alpha" or "beta" are published as alpha/beta builds.
+# Every release name carries the addon name: the zip and the CurseForge file are
+# "RealReminder-<version>", the GitHub release "RealReminder <version>".
 on:
   push:
     tags: ["v*"]
+
+env:
+  ADDON_NAME: RealReminder
 
 jobs:
   release:
@@ -23,8 +28,18 @@ jobs:
           sudo apt-get install -y -qq luajit
           luajit scripts/check.lua
 
+      # -n "<zip name>:<CurseForge file name>". The packager's default
+      # CurseForge name is the bare version; this puts the addon name first.
       - name: Package and release
         uses: BigWigsMods/packager@v2
+        with:
+          args: -n "{package-name}-{project-version}{nolib}{classic}:{package-name}-{project-version}{classic}{nolib}"
         env:
           CF_API_KEY: ${{ secrets.CF_API_KEY }}
           GITHUB_OAUTH: ${{ secrets.GITHUB_TOKEN }}
+
+      # The packager always titles the GitHub release with the bare tag.
+      - name: Put the addon name in the GitHub release title
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release edit "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "$ADDON_NAME $GITHUB_REF_NAME"

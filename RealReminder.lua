@@ -18,7 +18,6 @@ ns.defaults = {
     sound = true,      -- raid warning sound with the alert
     chat = true,       -- chat line on boss kill
     pickup = true,     -- chat line when Reals are gained
-    skipLooted = true, -- stay quiet for bosses already looted today
     onlyDroppers = true, -- stay quiet for bosses learned not to drop Reals
     bosses = {},       -- what we know about each boss, see "Which bosses drop Reals"
     untilLooted = false, -- keep the alert up until your Reals go up
@@ -505,11 +504,7 @@ local function OnBossKill(bossName)
     -- Its Real is already looted today, so this kill can't drop one: nothing to learn,
     -- and the boss killed before it may still be waiting for its Real
     if LootedToday()[bossName] then
-        if ns.db.skipLooted then
-            Debug("skipped", bossName, "already looted today")
-        else
-            Remind(bossName)
-        end
+        Debug("skipped", bossName, "already looted today")
         return
     end
 
@@ -577,6 +572,7 @@ frame:SetScript("OnEvent", function(_, event, ...)
         if ... ~= ADDON then return end
         if type(RealReminderDB) ~= "table" then RealReminderDB = {} end
         RealReminderDB.clickable = nil -- setting removed in v0.4.0
+        RealReminderDB.skipLooted = nil -- always on since v0.5.0
         ApplyDefaults(RealReminderDB, ns.defaults)
         ns.db = RealReminderDB
         if type(RealReminderCharDB) ~= "table" then RealReminderCharDB = {} end

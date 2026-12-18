@@ -7,6 +7,7 @@
 - New **Boss list** in the settings menu: every boss you've killed and what the addon will do for it. Left-click a boss to mute it, set it to always remind, or put it back to the list's choice; right-click to forget it.
 - New commands: `/rr bosses`, `/rr mute [boss]`, `/rr unmute [boss]` and `/rr learn [boss]`. With no name they act on the last boss you killed.
 - New option, **Only bosses that drop Reals** (on by default). Turn it off to be reminded on every boss again; muted bosses stay muted.
+- A boss you've already looted today now always stays quiet until the daily reset, following the game's once-a-day rule. The "Skip bosses already looted today" switch is gone. `/rr reset` still clears today's list.
 
 ## v0.4.2
 

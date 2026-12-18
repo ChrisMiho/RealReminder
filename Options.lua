@@ -503,7 +503,7 @@ local function BuildOptions()
     local db = ns.db
 
     local frame = CreateFrame("Frame", "RealReminderOptions", UIParent)
-    frame:SetSize(WIDTH, 550)
+    frame:SetSize(WIDTH, 524)
     frame:SetPoint("CENTER")
     frame:SetFrameStrata("DIALOG")
     frame:EnableMouse(true)
@@ -576,16 +576,15 @@ local function BuildOptions()
     MakeToggle(frame, "Sound", -108, Setting("sound"))
     MakeToggle(frame, "Chat reminder on boss kill", -134, Setting("chat"))
     MakeToggle(frame, "Chat message when you gain Reals", -160, Setting("pickup"))
-    MakeToggle(frame, "Skip bosses already looted today", -186, Setting("skipLooted"))
-    MakeToggle(frame, "Only bosses that drop Reals", -212, Setting("onlyDroppers"))
-    MakeToggle(frame, "Keep alert up until you loot", -238,
+    MakeToggle(frame, "Only bosses that drop Reals", -186, Setting("onlyDroppers"))
+    MakeToggle(frame, "Keep alert up until you loot", -212,
         function() return db.untilLooted end,
         function(value)
             db.untilLooted = value
             ns.ApplySettings()
             ns.ApplyTheme() -- greys the duration slider in or out
         end)
-    local minimapToggle = MakeToggle(frame, "Minimap icon", -264,
+    local minimapToggle = MakeToggle(frame, "Minimap icon", -238,
         function() return not db.minimap.hide end,
         SetMinimapShown)
     if not ns.HasMinimap() then
@@ -593,42 +592,42 @@ local function BuildOptions()
         minimapToggle:SetAlpha(0.4)
     end
 
-    Divider(frame, -298)
+    Divider(frame, -272)
 
     -- Look
-    SectionTitle(frame, "LOOK", -310)
+    SectionTitle(frame, "LOOK", -284)
 
-    MakeSlider(frame, "Alert duration (seconds)", -328, 2, 15,
+    MakeSlider(frame, "Alert duration (seconds)", -302, 2, 15,
         function() return db.duration end,
         function(value) db.duration = value end,
         function() return db.untilLooted end)
-    MakeSlider(frame, "Alert text size", -370, 16, 60,
+    MakeSlider(frame, "Alert text size", -344, 16, 60,
         function() return db.fontSize end,
         function(value)
             db.fontSize = value
             ns.ApplySettings()
         end)
 
-    MakeThemeCycler(frame, -412)
+    MakeThemeCycler(frame, -386)
 
-    Divider(frame, -448)
+    Divider(frame, -422)
 
     -- Footer
     local resetWidth = 104
     local test = MakeButton(frame, "Test alert", ns.Test)
-    test:SetPoint("TOPLEFT", PAD, -460)
-    test:SetPoint("TOPRIGHT", -(PAD + resetWidth + 7), -460)
+    test:SetPoint("TOPLEFT", PAD, -434)
+    test:SetPoint("TOPRIGHT", -(PAD + resetWidth + 7), -434)
 
     local reset = MakeButton(frame, "Reset position", ns.ResetPosition, true)
     reset:SetWidth(resetWidth)
-    reset:SetPoint("TOPRIGHT", -PAD, -460)
+    reset:SetPoint("TOPRIGHT", -PAD, -434)
 
     bossPanel = BuildBossPanel(frame)
     local bosses = MakeButton(frame, "Boss list", function()
         bossPanel:SetShown(not bossPanel:IsShown())
     end, true)
-    bosses:SetPoint("TOPLEFT", PAD, -494)
-    bosses:SetPoint("TOPRIGHT", -PAD, -494)
+    bosses:SetPoint("TOPLEFT", PAD, -468)
+    bosses:SetPoint("TOPRIGHT", -PAD, -468)
 
     local hintText = Label(frame, 10)
     hintText:SetPoint("BOTTOM", 0, 11)

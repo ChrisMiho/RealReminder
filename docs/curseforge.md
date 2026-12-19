@@ -50,7 +50,7 @@ RealReminder is a small addon for WoW Forever that does one job: the moment a bo
 - **A sound cue** for when you're already running to the next pull
 - **A chat reminder** with a clickable Reals link
 - **A running total** in chat every time you gain Reals
-- **Only bosses that drop Reals**: a built-in list of Forever's Real bosses, plus learning for anything it doesn't know. Maraudon and other low dungeons stay quiet
+- **Only bosses that drop Reals**: a built-in list of Forever's Real bosses. Bosses that aren't on it stay quiet, so no more false alarms in Maraudon, raids or low dungeons
 - **Follows the once-a-day rule**: each boss gives its Real once per daily reset, so a boss you've already looted today stays quiet until the reset
 - **A boss list** to mute any boss, or make one always remind
 - **A minimap icon** that shows your Reals and the bosses you've looted today on hover
@@ -86,7 +86,7 @@ One small menu, no clutter.
 | `/rr bosses` | List the bosses you've killed and whether they drop Reals |
 | `/rr mute [boss]` | Never remind for a boss (no name: the last boss killed) |
 | `/rr unmute [boss]` | Always remind for a boss |
-| `/rr learn [boss]` | Undo a mute or unmute |
+| `/rr learn [boss]` | Undo a mute or unmute, back to the built-in list |
 
 ## Good to know
 

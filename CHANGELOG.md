@@ -3,7 +3,10 @@
 ## v0.5.0
 
 - Only bosses that drop Reals remind you. A built-in list covers Forever's dungeons, so Maraudon, Zul'Farrak, Uldaman and other lower dungeons stay quiet. Thanks to ForeverDungeonJournal, whose boss data the list comes from.
-- Bosses that aren't on the list are learned as you play. A boss that gives you a Real is marked as a dropper. A boss that gives none twice in a row goes quiet.
+- Bosses that aren't on the list stay quiet, so raids and odd encounters like Ring of Law no longer set off false alarms. If one of them does give you a Real, it's marked as a dropper from then on.
+- **Keep alert up until you loot** can no longer get stuck: the alert fades after 2 minutes, or as soon as you leave the dungeon.
+- No reminder while your Reals are at the cap, since the boss can't give you one.
+- Ravasaur Hunters in Shaper's Terrace is now recognised as a Real boss.
 - New **Boss list** in the settings menu: every boss you've killed and what the addon will do for it. Left-click a boss to mute it, set it to always remind, or put it back to the list's choice; right-click to forget it.
 - New commands: `/rr bosses`, `/rr mute [boss]`, `/rr unmute [boss]` and `/rr learn [boss]`. With no name they act on the last boss you killed.
 - New option, **Only bosses that drop Reals** (on by default). Turn it off to be reminded on every boss again; muted bosses stay muted.

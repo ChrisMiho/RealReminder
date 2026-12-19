@@ -28,6 +28,7 @@ read_globals = {
     "HideUIPanel",
     "ITEM_QUALITY_COLORS",
     "InterfaceOptions_AddCategory",
+    "IsInInstance",
     "IsModifiedClick",
     "LibStub",
     "PlaySound",

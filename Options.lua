@@ -355,7 +355,7 @@ end
 
 -- Boss list -----------------------------------------------------------------------
 -- A panel beside the menu listing every boss killed so far and what the addon will
--- do for it. Left-click a boss to step through learn / muted / always remind;
+-- do for it. Left-click a boss to step through follow the list / muted / always remind;
 -- right-click to forget it. The mouse wheel scrolls.
 
 local ROWS, ROW_HEIGHT = 18, 22
@@ -370,7 +370,7 @@ local function BossStatus(name)
     local source = ns.IsBuiltIn(name) and " (list)" or ""
     if learned == "drops" then return "Drops Reals" .. source, "accent" end
     if learned == "nodrop" then return "No Reals" .. source, "muted" end
-    return "Learning", "text"
+    return "Not on the list", "muted"
 end
 
 local NEXT_MODE = { learn = "never", never = "always", always = "learn" }
@@ -394,7 +394,7 @@ local function BuildBossPanel(parent)
 
     local help = Label(panel, 10)
     help:SetPoint("TOPLEFT", PAD + 6, -38)
-    help:SetText("Left-click: learn / mute / always.  Right-click: forget.")
+    help:SetText("Left-click: list / mute / always.  Right-click: forget.")
 
     Divider(panel, -54)
 

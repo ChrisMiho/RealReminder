@@ -10,6 +10,7 @@ local FALLBACK_LINK = "|cffa335ee[" .. REAL_NAME .. "]|r"
 local FADE_TIME = 1      -- the last second of the alert fades out
 local BOUNCE_HEIGHT = 30 -- pixels
 local BOUNCE_SPEED = 6   -- higher = faster bounces
+local STICKY_LIMIT = 120 -- seconds an "until looted" alert waits before it fades anyway
 
 -- Saved settings ---------------------------------------------------------------
 
@@ -98,6 +99,15 @@ local function RealCount()
 end
 ns.RealCount = RealCount
 
+-- At the cap a boss can't give you a Real, so there is nothing to remind about
+local REAL_CAP = 165 -- Forever's cap, used when the client doesn't report one
+local function IsCapped()
+    local info = CurrencyInfo()
+    if not (info and info.quantity) then return false end
+    local cap = (type(info.maxQuantity) == "number" and info.maxQuantity > 0) and info.maxQuantity or REAL_CAP
+    return info.quantity >= cap
+end
+
 -- Themes -----------------------------------------------------------------------
 -- Colours are {r, g, b}. "alert" tints the on-screen text; the rest skin the menu.
 
@@ -173,7 +183,8 @@ hint:Hide()
 local previewing = false
 local elapsed = 0
 -- A boss-kill alert shown with "until looted" on: ignores the duration and stays up
--- until Reals are gained, the alert is right-clicked or /rr hide is typed
+-- until Reals are gained, the alert is right-clicked, /rr hide is typed, you leave
+-- the dungeon or STICKY_LIMIT runs out
 local sticky = false
 
 alert:SetScript("OnUpdate", function(self, dt)
@@ -181,6 +192,13 @@ alert:SetScript("OnUpdate", function(self, dt)
     -- abs(sin) gives a ball-style bounce off the baseline
     local y = math.abs(math.sin(elapsed * BOUNCE_SPEED)) * BOUNCE_HEIGHT
     text:SetPoint("CENTER", self, "CENTER", 0, y)
+
+    -- A Real that never comes (no drop after all, or looted by someone else's roll) must
+    -- not leave the alert stuck: after STICKY_LIMIT it falls back to fading out
+    if sticky and elapsed >= STICKY_LIMIT then
+        sticky = false
+        elapsed = math.max(ns.db.duration - FADE_TIME, 0)
+    end
 
     if previewing or sticky then
         self:SetAlpha(1)
@@ -290,7 +308,7 @@ end
 -- from a boss we stay quiet for that boss until the reset. Stored per character.
 -- A gain of Reals is credited to the most recent boss kill, if it was recent enough.
 
-local CREDIT_WINDOW = 30 * 60 -- seconds after a kill in which a Real gain counts as that boss's
+local CREDIT_WINDOW = 5 * 60 -- seconds after a kill in which a Real gain counts as that boss's
 
 local charDB                  -- RealReminderCharDB once loaded
 local pendingBoss, pendingAt  -- last boss killed whose Real has not been seen yet
@@ -350,19 +368,21 @@ end
 
 -- Which bosses drop Reals ---------------------------------------------------------
 -- Not every boss drops a Real. Bosses.lua holds a built-in list taken from the
--- ForeverDungeonJournal addon's data; on top of that the addon learns from play:
--- a Real gain credited to a kill marks that boss as a dropper for good; a kill with no
--- Real before the next boss kill is a miss. After MISS_LIMIT misses and never a Real,
--- the boss goes quiet. The player can override any boss to always or never remind.
+-- ForeverDungeonJournal addon's data. A boss on neither built-in list is unknown and
+-- stays quiet, the way NovaInstanceTracker does it: guessing caused false alarms and
+-- "until looted" alerts that could never clear. The one thing learned from play is a
+-- Real gain credited to a kill, which marks that boss as a dropper for good.
+-- The player can override any boss to always or never remind.
 -- Stored account-wide in RealReminderDB.bosses as { [bossName] = record }, where a
--- record is { kills, drops, misses, mode } and mode is nil (learn), "always" or "never".
-
-local MISS_LIMIT = 2
+-- record is { kills, drops, mode } and mode is nil (follow the list), "always" or "never".
+-- Records saved by earlier test builds may also carry a "misses" count, which is now ignored.
 
 -- The built-in lists (Bosses.lua) use the dungeon journal's names, which are not always
 -- the name the client gives on a kill. Kill names seen in game -> built-in name:
 local ALIASES = {
     ["Ras Frostwhisperer"] = "Ras Frostwhisper",
+    ["Ravasaur Hunters"] = "Izha'Rel and Tor'Rel",
+    ["Tor'Rel"] = "Izha'Rel and Tor'Rel",
 }
 
 -- "drops", "nodrop" or nil (not in the built-in lists)
@@ -384,23 +404,19 @@ end
 local function BossRecord(name)
     local record = ns.db.bosses[name]
     if type(record) ~= "table" then
-        record = { kills = 0, drops = 0, misses = 0 }
+        record = { kills = 0, drops = 0 }
         ns.db.bosses[name] = record
     end
     return record
 end
 
 -- What has been learned about a boss, ignoring the player's override:
--- "drops", "nodrop" or "learning"
--- A Real actually seen from a boss beats the built-in list, and the built-in list
--- beats misses (a miss may only mean the player forgot to loot).
+-- "drops", "nodrop" or "unknown"
+-- A Real actually seen from a boss beats the built-in list.
 function ns.LearnedStatus(name)
     local record = ns.db.bosses[name]
     if type(record) == "table" and (record.drops or 0) > 0 then return "drops" end
-    local builtInStatus = BuiltInStatus(name)
-    if builtInStatus then return builtInStatus end
-    if type(record) == "table" and (record.misses or 0) >= MISS_LIMIT then return "nodrop" end
-    return "learning"
+    return BuiltInStatus(name) or "unknown"
 end
 
 -- True when the boss's status comes from the built-in list rather than from play
@@ -410,7 +426,7 @@ function ns.IsBuiltIn(name)
     return BuiltInStatus(name) ~= nil
 end
 
--- The player's override: "learn", "always" or "never"
+-- The player's override: "learn" (follow the list), "always" or "never"
 function ns.BossMode(name)
     local record = ns.db.bosses[name]
     return type(record) == "table" and record.mode or "learn"
@@ -451,16 +467,7 @@ local function WantsReminder(name)
     if mode == "always" then return true end
     if mode == "never" then return false end
     if not ns.db.onlyDroppers then return true end
-    return ns.LearnedStatus(name) ~= "nodrop"
-end
-
--- The last boss killed is waiting for its Real; none came, so count a miss
-local function MissPending(reason)
-    if not pendingBoss then return end
-    local record = BossRecord(pendingBoss)
-    record.misses = (record.misses or 0) + 1
-    Debug("miss", pendingBoss, reason, "misses: " .. record.misses)
-    pendingBoss, pendingAt = nil, nil
+    return ns.LearnedStatus(name) == "drops"
 end
 
 -- Bosses looted on this character before learning existed are droppers
@@ -508,11 +515,16 @@ local function OnBossKill(bossName)
         return
     end
 
-    MissPending("no Real before the next boss died")
     pendingBoss, pendingAt = bossName, now
 
     if not WantsReminder(bossName) then
-        Debug("skipped", bossName, ns.BossMode(bossName) == "never" and "muted" or "does not drop Reals")
+        local status = ns.LearnedStatus(bossName)
+        Debug("skipped", bossName, ns.BossMode(bossName) == "never" and "muted"
+            or (status == "unknown" and "not on the Real list") or "does not drop Reals")
+        return
+    end
+    if IsCapped() then
+        Debug("skipped", bossName, "Reals are at the cap")
         return
     end
     Remind(bossName)
@@ -530,15 +542,19 @@ local function CheckCount()
     local count = RealCount()
     if not count then return end
     if lastCount and count > lastCount then
-        if pendingBoss and GetTime() - pendingAt <= CREDIT_WINDOW then
+        -- Reals come off the corpse, so only a gain soon after a kill, inside a dungeon,
+        -- is credited to it; anything else (a quest, a mail) must not make a boss a dropper
+        local inInstance = IsInInstance and IsInInstance()
+        if pendingBoss and inInstance and GetTime() - pendingAt <= CREDIT_WINDOW then
             LootedToday()[pendingBoss] = true
             local record = BossRecord(pendingBoss)
             record.drops = (record.drops or 0) + 1
             Debug("credited", pendingBoss, "marked as looted today and as a Real dropper")
-            pendingBoss, pendingAt = nil, nil
-        else
-            MissPending("Real came too long after the kill")
+        elseif pendingBoss then
+            Debug("not credited", pendingBoss, inInstance and "Real came too long after the kill"
+                or "not in a dungeon")
         end
+        pendingBoss, pendingAt = nil, nil
         ns.DismissAlert()
 
         if ns.db.pickup then
@@ -586,6 +602,9 @@ frame:SetScript("OnEvent", function(_, event, ...)
         Say("loaded. Type /rr for settings.")
     elseif event == "PLAYER_ENTERING_WORLD" then
         lastCount = RealCount() or lastCount
+        -- A loading screen means you left (or reloaded); the Real is not coming now
+        ns.DismissAlert()
+        pendingBoss, pendingAt = nil, nil
         if ns.RefreshMinimapIcon then ns.RefreshMinimapIcon() end
     elseif event == "CURRENCY_DISPLAY_UPDATE" then
         local currencyID = ...
@@ -612,7 +631,7 @@ SLASH_REALREMINDER4 = "/realreminder"
 local STATUS_TEXT = {
     drops = "|cff00ff00drops Reals|r",
     nodrop = "|cff999999no Reals|r",
-    learning = "|cffffd100learning|r",
+    unknown = "|cff999999not on the list (quiet)|r",
 }
 
 function ns.BossStatusText(name)
@@ -680,7 +699,7 @@ SlashCmdList["REALREMINDER"] = function(input)
         Say("/rr bosses - list the bosses you have killed and whether they drop Reals")
         Say("/rr mute [boss] - never remind for a boss (no name: the last boss killed)")
         Say("/rr unmute [boss] - always remind for a boss")
-        Say("/rr learn [boss] - back to deciding by the built-in list and what it learned")
+        Say("/rr learn [boss] - back to following the built-in list")
         Say("/rr debug - print boss-kill and Reals events to chat")
     end
 end
